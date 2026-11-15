@@ -93,9 +93,12 @@ engine. Proposals, not decisions: change freely.
     down at once and every beetle is eaten.
   - **Beetles** step a block every 40 frames on their own clock and bite the tail
     off every 3 s when the body is beside them (red first, standing still).
-    Running into one parks you. Coiling one (its reachable floor is at most 6
-    cells: a flood fill of a few cells per move) cracks it for 4 s; the head eats
-    it for 3 segments.
+    Running into one parks you. Touched by the body, one freezes (trembling) so
+    it can be wrapped (2026-11-15: chasing a walking beetle round a 12-cell ring
+    was too hard). Coiling one cracks it for 4 s, and the head eats it for 3
+    segments. A coil is loose (also 2026-11-15): the floor it can reach is at
+    most 24 cells (a flood fill, a bit per cell, stopping at 24), so a wide loop
+    counts, and so does half a loop against a wall or in a corner.
 - **First dungeon (2026-11-13):** the demo rooms, an entrance and a treasure room on
   a 4x3 grid (`src/room.c` draws the map). Each side of a room has a door kind:
   wall, open, a shutter (open once the room on one side is solved), or locked.

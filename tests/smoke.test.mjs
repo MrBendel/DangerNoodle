@@ -432,6 +432,27 @@ test('coil a beetle: coil it to crack it, then eat it', () => {
   doorOpens(emu);
 });
 
+test('a beetle the body touches freezes where it is', () => {
+  const emu = pin(room(ROOMS.COIL));
+  pinnedPath(emu, [['RIGHT', 4], ['UP', 1]]);  // (11, 7), beside it
+  emu.write8(emu.symbols.addr('en_timer'), 2);  // it would step now
+  emu.idle(4);
+  assert.equal(emu.v('en_held'), 1);
+  assert.deepEqual([emu.v('en_cx'), emu.v('en_cy')], [12, 6], 'still there');
+});
+
+test('a loose coil against the walls cracks it too', () => {
+  const emu = pin(room(ROOMS.COIL));
+  // The beetle in the top-left corner; the body walls off the 3x3 cells there.
+  emu.write8(emu.symbols.addr('en_cx'), 2);
+  emu.write8(emu.symbols.addr('en_cy'), 2);
+  pinnedPath(emu, [['UP', 1], ['LEFT', 5], ['UP', 2], ['RIGHT', 3], ['UP', 2]]);
+  assert.equal(emu.v('en_state'), 1, 'armored: open at (5, 2)');
+  pinnedPath(emu, [['UP', 1]]);  // (5, 2): shut
+  assert.equal(emu.v('en_state'), 2, 'cracked');
+  matchGolden(emu.idle(4), 'room-beetle-loose-coil');
+});
+
 test('the beetle bites a segment off when you are next to it', () => {
   const emu = pin(room(ROOMS.COIL));
   pinnedPath(emu, [['RIGHT', 4], ['UP', 1]]);  // (11, 7), beside it

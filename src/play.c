@@ -56,7 +56,7 @@
 #define BITE_WARN 40      // it turns red this long before biting, and stands still
 #define CRACK_FRAMES 240  // cracked this long before its shell hardens again
 #define CRACK_WARN 90     // it flashes when its time is nearly up
-#define COIL_MAX 6        // a coil is tight: the beetle's 4 cells and 2 to spare
+#define COIL_MAX 24       // coiled: the floor it can reach is this or less (a loose coil, or against a wall)
 #define EAT_GROW 3        // segments a beetle is worth
 #define EAT_SCORE 5
 // Hazards (game.h).
@@ -107,6 +107,7 @@ uint8_t en_state[ENEMY_MAX];
 uint8_t en_timer[ENEMY_MAX];  // to its next step; cracked: to hardening
 uint8_t en_bite[ENEMY_MAX];   // to its next bite
 uint8_t en_coiled[ENEMY_MAX]; // coiled at the last check (a crack is a new coil)
+uint8_t en_held[ENEMY_MAX];   // the body is touching it: it freezes, trembling
 uint8_t en_k[ENEMY_MAX];      // frames since its step (the slide)
 int8_t en_bx[ENEMY_MAX], en_by[ENEMY_MAX];  // where it stepped from (-1, 0, 1)
 uint8_t en_step[ENEMY_MAX];   // its legs: steps taken
@@ -316,6 +317,7 @@ static void enemies_draw(void) {
         uint8_t k = en_k[i] > START_DELAY ? START_DELAY : en_k[i];
         uint8_t back = 16 - (slide_px[k] << 1);
         uint8_t px = (en_cx[i] << 3) + en_bx[i] * back, py = (en_cy[i] << 3) + en_by[i] * back;
+        if (en_held[i] && en_state[i] == EN_ARMORED && (en_bite[i] & 4)) px++;  // trembling
         place(n, px, py);
         place(n + 1, px + 8, py);
     }
@@ -426,7 +428,7 @@ static void room_begin(void) {
         en_state[i] = !done && i < en_count ? EN_ARMORED : EN_NONE;
         en_timer[i] = ENEMY_BEAT;
         en_bite[i] = BITE_EVERY;
-        en_coiled[i] = en_k[i] = en_step[i] = 0;
+        en_coiled[i] = en_held[i] = en_k[i] = en_step[i] = 0;
         en_bx[i] = en_by[i] = 0;
     }
     // Hazards: the spikes' cells, the clock, the blades at home.
@@ -729,28 +731,41 @@ static uint8_t body_hit(uint8_t run) {
     return 0;
 }
 
-// A beetle coiled tight: the floor it can reach (4-way, past no body or wall)
-// is no more than COIL_MAX cells.
-static uint8_t fill_x[COIL_MAX], fill_y[COIL_MAX];
+// A beetle coiled: cut off from the rest of the room, the floor it can reach
+// (4-way, past no body or wall) no more than COIL_MAX cells. A loose loop
+// counts, and so does half a loop against a wall or in a corner. The fill
+// stops as soon as it passes COIL_MAX. `seen` marks cells with this fill's
+// number, so it's cleared only when the number wraps.
+static uint16_t fill_c[COIL_MAX];
+static uint8_t seen[ROOM_TH_MAX << 5], seen_gen;
 static uint8_t coiled(uint8_t i) {
-    uint8_t n = 0;
-    for (uint8_t k = 0; k < 4; k++) {
-        fill_x[n] = en_cx[i] + (k & 1);
-        fill_y[n] = en_cy[i] + (k >> 1);
-        n++;
+    uint8_t g = ++seen_gen;
+    if (!g) {
+        memset(seen, 0, sizeof(seen));
+        g = seen_gen = 1;
     }
+    uint16_t c = CELL(en_cx[i], en_cy[i]);
+    fill_c[0] = c;
+    fill_c[1] = c + 1;
+    fill_c[2] = c + 32;
+    fill_c[3] = c + 33;
+    seen[c] = seen[c + 1] = seen[c + 32] = seen[c + 33] = g;
+    uint8_t n = 4;
     for (uint8_t j = 0; j < n; j++) {
+        c = fill_c[j];
+        uint8_t x = (uint8_t)c & 31, y = (uint8_t)(c >> 5);
         for (uint8_t d = 0; d < 4; d++) {
-            next_to(fill_x[j], fill_y[j], d);
-            uint8_t x = ahead_x, y = ahead_y;
-            if (!OPEN(x, y) || (occupied[CELL(x, y)] & OCC_BODY)) continue;
-            uint8_t m = 0;
-            while (m < n && (fill_x[m] != x || fill_y[m] != y)) m++;
-            if (m < n) continue;
+            uint16_t e;
+            switch (d) {
+                case DIR_RIGHT: if (x == room_x1) continue; e = c + 1; break;
+                case DIR_LEFT: if (x == ROOM_X0) continue; e = c - 1; break;
+                case DIR_UP: if (y == ROOM_Y0) continue; e = c - 32; break;
+                default: if (y == room_y1) continue; e = c + 32; break;
+            }
+            if (seen[e] == g || (occupied[e] & OCC_BODY)) continue;
             if (n == COIL_MAX) return 0;
-            fill_x[n] = x;
-            fill_y[n] = y;
-            n++;
+            seen[e] = g;
+            fill_c[n++] = e;
         }
     }
     return 1;
@@ -760,7 +775,8 @@ static uint8_t coiled(uint8_t i) {
 static void check_coils(void) {
     for (uint8_t i = 0; i < ENEMY_MAX; i++) {
         if (!en_state[i]) continue;
-        uint8_t c = coiled(i);
+        // Far from the head, a coil can't have just closed: skip the fill.
+        uint8_t c = (uint8_t)(head_x - en_cx[i] + 12) < 26 && (uint8_t)(head_y - en_cy[i] + 12) < 26 && coiled(i);
         if (c && !en_coiled[i] && en_state[i] == EN_ARMORED) {
             en_state[i] = EN_CRACKED;
             en_timer[i] = CRACK_FRAMES;
@@ -1085,12 +1101,16 @@ static uint8_t enemies_update(void) {
             }
             continue;
         }
+        // Touched by the body, it freezes where it is (and trembles), so a
+        // noodle that reaches it can wrap it.
+        uint8_t held = en_held[i] = enemy_touching(i);
         if (!--en_bite[i]) {
             en_bite[i] = BITE_EVERY;
-            if (enemy_touching(i)) shrink();
+            if (held) shrink();
         }
         if (--en_timer[i]) continue;
         en_timer[i] = ENEMY_BEAT;
+        if (held) continue;
         if (en_bite[i] < BITE_WARN) continue;  // it stands still before a bite
         // A step a random way, or the next way round that's free.
         uint8_t d = rand() & 3;
