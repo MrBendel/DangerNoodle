@@ -572,34 +572,78 @@ test('spike walls: the body beside them is cut when they fire, and they close th
   matchGolden(emu.idle(1), 'room-spikes-out');
 });
 
-test('spike walls: firing on the head is a crash', () => {
-  const emu = path(room(ROOMS.SPIKES), [['UP', 6]]);  // (7, 2)
+test('spike walls: a hit on the head knocks a piece off too; on a noodle of two, it\'s a crash', () => {
+  const emu = path(room(ROOMS.SPIKES), [['UP', 6]]);  // (7, 2), parked at the back wall
+  setSpikeClock(emu, SPIKE_OUT - 1);
+  emu.idle(2);
+  assert.equal(emu.v('dead_timer'), 0);
+  assert.equal(emu.v('noodle_len'), 2);
+  emu.until((e) => !e.v('hurt_timer'), 60, 'the flash over');
   setSpikeClock(emu, SPIKE_OUT - 1);
   emu.idle(2);
   assert.ok(emu.v('dead_timer') > 0);
 });
 
-test('blade traps: one goes for the head in its column; hitting the head is a crash', () => {
+const blade = (emu, name, i) => emu.read8(emu.symbols.addr(name) + i);
+
+test('blade traps: one goes for the head in its column and knocks a piece off', () => {
   const emu = room(ROOMS.BLADES);
   emu.write8(emu.symbols.addr('bl_timer'), 0);
   // Right along row 8 into the east blade's column (16-17): it comes down.
-  emu.until((e) => e.v('bl_state') !== 0 || e.v('dead_timer'), 300, 'the blade waking');
+  emu.until((e) => e.v('bl_state') !== 0, 300, 'the blade waking');
   assert.equal(emu.v('head_x'), 16);
-  emu.until((e) => e.v('dead_timer'), 60, 'the blade hitting the head');
+  emu.until((e) => e.v('cuts'), 60, 'the blade hitting the head');
+  assert.equal(emu.v('dead_timer'), 0);
+  assert.equal(emu.v('noodle_len'), 2, 'one piece off');
+  assert.ok(emu.v('hurt_timer') > 0);
+  // The screen wiggles, and the noodle flashes (its body palette, on screen).
+  const sx = [];
+  for (let k = 0; k < 8; k++) sx.push(emu.idle(1).v('scroll_x'));
+  assert.ok(new Set(sx).size > 1, `scroll_x ${sx}`);
+  // Safe until the flash is over: the blade's still on it, but no more off.
+  emu.until((e) => !e.v('hurt_timer'), 60, 'the flash over');
+  assert.equal(emu.v('cuts'), 1);
+  assert.equal(emu.v('dead_timer'), 0);
 });
 
-test('blade traps: crossing its row, the body behind the head is cut', () => {
+test('blade traps: crossing its row, it catches the tail', () => {
   const emu = room(ROOMS.BLADES);
   // Up through the east blade's row (6-7), far from it.
   turn(emu, 'UP');  // (7, 7)
   emu.write8(emu.symbols.addr('bl_timer'), 0);
   emu.until((e) => e.v('bl_state') === 2, 60, 'the blade going');
   assert.equal(emu.v('bl_dir'), LEFT);
-  emu.until((e) => e.v('cuts') || e.v('dead_timer'), 120, 'the cut');
+  emu.until((e) => e.v('cuts') || e.v('dead_timer'), 120, 'the hit');
   assert.equal(emu.v('dead_timer'), 0, 'the head got past');
-  assert.ok(emu.v('noodle_len') === 2, `the rest came off (${emu.v('noodle_len')} left)`);
+  assert.equal(emu.v('noodle_len'), 2, 'one piece off');
   matchGolden(emu.idle(2), 'room-blade');
   // It goes back home and waits.
   emu.until((e) => e.v('bl_state') === 0, 200, 'the blade home');
   assert.equal(emu.v('bl_x'), 128);
+});
+
+test('blade patrols: a pair sweeps its row and back, in step', () => {
+  const emu = room(ROOMS.BLADES);
+  const x0 = blade(emu, 'bl_hx', 1);
+  assert.equal(blade(emu, 'bl_hx', 2), x0 + 32);
+  let far = 0, back = false;
+  for (let f = 0; f < 200; f++) {
+    emu.idle(1);
+    const a = blade(emu, 'bl_x', 1), b = blade(emu, 'bl_x', 2);
+    assert.equal(b - a, 32, `frame ${f}: together`);
+    assert.equal(blade(emu, 'bl_y', 1), blade(emu, 'bl_y', 2));
+    far = Math.max(far, a - x0);
+    if (far === 64 && a === x0) back = true;
+  }
+  assert.equal(far, 64, '4 blocks out');
+  assert.ok(back, 'and home again');
+});
+
+test('blade patrols: one sweeping into the body knocks a piece off', () => {
+  const emu = room(ROOMS.BLADES);
+  turn(emu, 'DOWN');  // down column 7 into the patrols' row (10-11): parked against a blade, or hit
+  emu.until((e) => e.v('cuts') || e.v('dead_timer'), 300, 'the hit');
+  assert.equal(emu.v('dead_timer'), 0);
+  assert.equal(emu.v('noodle_len'), 2);
+  matchGolden(emu.idle(2), 'room-patrol');
 });

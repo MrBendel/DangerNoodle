@@ -97,9 +97,8 @@ extern uint8_t en_count;  // in the room at the start
 extern uint8_t en_state[ENEMY_MAX];
 extern uint8_t en_cx[ENEMY_MAX], en_cy[ENEMY_MAX];  // its top-left cell
 
-// Hazards. They cut the body where they hit it: that segment and everything
-// behind it falls off (at least a head and one segment stay). One that hits
-// the head is a crash: the room starts again.
+// Hazards. A hit knocks a piece off the tail (play.c: hurt); with only a head
+// and one segment left, it's a crash: the room starts again.
 // Spike walls: runs of plates in a wall (spk_side, DIR_*: the wall; spk_from:
 // the first open column or row beside it; spk_n cells). Each fires on a clock
 // (its phase into SPIKE_PERIOD frames): it glows red, then its spikes come out
@@ -112,18 +111,21 @@ extern uint8_t en_cx[ENEMY_MAX], en_cy[ENEMY_MAX];  // its top-left cell
 extern uint8_t spk_count;
 extern uint8_t spk_side[SPIKE_MAX], spk_from[SPIKE_MAX], spk_n[SPIKE_MAX], spk_phase[SPIKE_MAX];
 extern uint8_t spk_state[SPIKE_MAX];
-// Blade traps: 16x16, resting on a block (bl_hx, bl_hy: its top-left, room
-// px). When the head comes into its row or column of blocks, it shudders,
-// then shoots along it to the wall (or another blade) and slides back.
-// It cuts the body it passes through; at rest or not, the head can't go
-// through it.
+// Blades: 16x16, starting on a block (bl_hx, bl_hy: its top-left, room px).
+// A trap (bl_len 0) waits there: when the head comes into its row or column of
+// blocks, it shudders, then shoots along it to the wall (or another blade) and
+// slides back. A patrol goes bl_len px along bl_go (DIR_*) and back, over and
+// over; patrols set off together, so a room's patrols move as one. Touching
+// the body knocks a piece off; moving or not, the head can't go through one.
 #define BLADE_MAX 4
 #define BL_REST 0
 #define BL_WIND 1
 #define BL_GO 2
 #define BL_BACK 3
+#define BL_OUT 4  // a patrol, going out along its run
+#define BL_IN 5   // ... and coming back
 extern uint8_t bl_count;
-extern uint8_t bl_hx[BLADE_MAX], bl_hy[BLADE_MAX];
+extern uint8_t bl_hx[BLADE_MAX], bl_hy[BLADE_MAX], bl_len[BLADE_MAX], bl_go[BLADE_MAX];
 extern uint8_t bl_x[BLADE_MAX], bl_y[BLADE_MAX], bl_state[BLADE_MAX];
 
 #define DIR_RIGHT 0

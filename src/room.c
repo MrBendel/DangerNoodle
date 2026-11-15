@@ -21,7 +21,8 @@
 // Objects: O_STONES n then n cells (x, y); O_BUTTON flags then its block
 // (bx, by); O_BEETLE then its block; O_KEY then its cell; O_SPIKES then its
 // wall (DIR_*), first cell along it, length and phase (frames into the spike
-// clock, < SPIKE_PERIOD); O_BLADE then its block; O_END. Block (bx, by) is
+// clock, < SPIKE_PERIOD); O_BLADE then its block (a trap); O_PATROL then its
+// block, its way (DIR_*) and how many blocks it goes; O_END. Block (bx, by) is
 // cells (2 + 2bx, 2 + 2by): game.h. A puzzle room's key appears when it's
 // solved.
 #define O_END 0
@@ -31,6 +32,7 @@
 #define O_KEY 4
 #define O_SPIKES 5
 #define O_BLADE 6
+#define O_PATROL 7
 typedef struct {
     uint8_t bw, bh;               // blocks
     uint8_t start_x, start_y;     // the head's cell, on a new game (heading right)
@@ -52,9 +54,11 @@ static const uint8_t in_order[] = {O_BUTTON, SW_ORDER(1), 5, 1, O_BUTTON, SW_ORD
 static const uint8_t head_tail[] = {O_BUTTON, SW_TAIL, 2, 3, O_BUTTON, SW_HEAD, 6, 3, O_END};
 static const uint8_t beetle[] = {O_BEETLE, 5, 2, O_END};
 static const uint8_t guard[] = {O_BEETLE, 3, 1, O_BUTTON, SW_LATCH | SW_HEAVY, 6, 5, O_END};
-// Two blades guard the way down to the button: cross their rows where they
-// can't reach you in time, or set one off and slip by while it comes back.
-static const uint8_t blades[] = {O_BLADE, 7, 2, O_BLADE, 0, 6, O_BUTTON, SW_LATCH, 6, 6, O_END};
+// A trap watches the east side; below, a pair of blades sweeps a row back and
+// forth together, between you and the button: slip through behind them.
+static const uint8_t blades[] = {
+    O_BLADE, 7, 2, O_PATROL, 0, 4, DIR_RIGHT, 4, O_PATROL, 2, 4, DIR_RIGHT, 4,
+    O_BUTTON, SW_LATCH, 6, 6, O_END};
 // Spikes in three walls, firing in turn; the buttons are in the corners.
 static const uint8_t spikes[] = {
     O_SPIKES, DIR_UP, 2, 16, 0, O_SPIKES, DIR_LEFT, 2, 14, 60, O_SPIKES, DIR_DOWN, 2, 16, 120,
@@ -102,7 +106,7 @@ uint8_t spk_count;
 uint8_t spk_side[SPIKE_MAX], spk_from[SPIKE_MAX], spk_n[SPIKE_MAX], spk_phase[SPIKE_MAX];
 uint8_t spk_state[SPIKE_MAX];
 uint8_t bl_count;
-uint8_t bl_hx[BLADE_MAX], bl_hy[BLADE_MAX];
+uint8_t bl_hx[BLADE_MAX], bl_hy[BLADE_MAX], bl_len[BLADE_MAX], bl_go[BLADE_MAX];
 uint8_t room_done[ROOM_COUNT], room_seen[ROOM_COUNT], room_locks[ROOM_COUNT], key_got[ROOM_COUNT];
 uint8_t keys;
 uint8_t map_ox, map_oy;
@@ -232,11 +236,17 @@ void room_load(void) BANKED {
             o += 4;
             continue;
         }
-        if (kind == O_BLADE) {
-            bl_hx[bl_count] = (ROOM_X0 + (o[0] << 1)) << 3;
-            bl_hy[bl_count] = (ROOM_Y0 + (o[1] << 1)) << 3;
-            bl_count++;
+        if (kind == O_BLADE || kind == O_PATROL) {
+            uint8_t i = bl_count++;
+            bl_hx[i] = (ROOM_X0 + (o[0] << 1)) << 3;
+            bl_hy[i] = (ROOM_Y0 + (o[1] << 1)) << 3;
+            bl_len[i] = bl_go[i] = 0;
             o += 2;
+            if (kind == O_PATROL) {
+                bl_go[i] = o[0];
+                bl_len[i] = o[1] << 4;
+                o += 2;
+            }
             continue;
         }
         if (kind == O_KEY) {

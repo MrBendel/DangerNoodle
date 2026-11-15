@@ -5,9 +5,13 @@
 // turns it (two turns can be queued between moves; straight back makes a
 // hairpin), and food makes it longer and a little faster. Running into a wall,
 // its own body, an armored beetle or a closed door parks it: it waits until a
-// turn leads somewhere open. Only a park with no way out (or a beetle biting it
-// down to its head) is a crash, and the room starts again. START pauses and
+// turn leads somewhere open. Only a park with no way out, or a hit with no
+// tail left to lose, is a crash, and the room starts again. START pauses and
 // shows the dungeon's map.
+//
+// A hit (a beetle's bite, spikes, a blade) knocks one piece off the tail: the
+// noodle flashes and the screen wiggles, and for HURT_FRAMES nothing can hit
+// it again.
 //
 // Each room is a puzzle: switches the body presses, beetles to coil and eat.
 // When every switch is down at once and every beetle eaten, the room is solved
@@ -62,6 +66,9 @@
 #define BLADE_WIND 12     // frames it shudders before it goes
 #define BLADE_SPEED 2     // px a frame out (and 1 back)
 #define BLADE_REST 60     // frames at home before it can go again
+#define PATROL_PAUSE 20   // frames a patrol waits at each end of its run
+#define HURT_FRAMES 48    // after a hit: flashing, and safe from another
+#define WIGGLE_FRAMES 16  // ... and the screen wiggles this long
 
 uint16_t game_seed;
 uint16_t test_seed;
@@ -109,6 +116,8 @@ uint8_t spike_clock;  // frames into SPIKE_PERIOD
 uint8_t bl_x[BLADE_MAX], bl_y[BLADE_MAX], bl_state[BLADE_MAX];
 uint8_t bl_dir[BLADE_MAX], bl_timer[BLADE_MAX];
 uint8_t cuts;  // times a hazard (or a beetle) has cut the body
+uint8_t hurt_timer;  // frames left flashing (safe from hits) after one
+static void hurt_end(void);
 
 // Sprites (8x16 mode): the head and the tail tip (the art in the top half), and
 // two per beetle (its left column, and the right: a flip).
@@ -432,9 +441,12 @@ static void room_begin(void) {
     for (uint8_t i = 0; i < bl_count; i++) {
         bl_x[i] = bl_hx[i];
         bl_y[i] = bl_hy[i];
-        bl_state[i] = BL_REST;
-        bl_timer[i] = BLADE_REST;
+        // Patrols all set off together, so they keep in step.
+        bl_state[i] = bl_len[i] ? BL_OUT : BL_REST;
+        bl_timer[i] = bl_len[i] ? PATROL_PAUSE : BLADE_REST;
+        bl_dir[i] = bl_go[i];
     }
+    hurt_end();
     if (!sw_count && !en_count) done = room_done[room_id] = 1;  // nothing to solve
     door_open = done;
     room_seen[room_id] = 1;
@@ -583,6 +595,7 @@ static void queue_turn(uint8_t d) {
 
 static void crash(void) {
     dead_timer = 1;
+    hurt_timer = 0;
     sfx_play(SFX_DEATH);
     // The noodle greys out.
     pal_base_bg[(PLAY_PAL_NOODLE << 2) + 2] = RGB8(120, 120, 112);
@@ -592,11 +605,13 @@ static void crash(void) {
 }
 
 // Parked with no way out: every cell next to the head is a wall, body or a
-// beetle (the tail's cell counts as open: it moves away as the head moves in).
+// beetle (the tail's cell counts as open: it moves away as the head moves in;
+// so does a blade's).
 static uint8_t trapped(uint8_t tail) {
     for (uint8_t d = 0; d < 4; d++) {
         ahead(d);
         if (free_cell(ahead_x, ahead_y)) return 0;
+        if (OPEN(ahead_x, ahead_y) && !(occupied[CELL(ahead_x, ahead_y)] & OCC_BODY) && blade_at(ahead_x, ahead_y)) return 0;
         if (ahead_x == body_x[tail] && ahead_y == body_y[tail]) return 0;
     }
     return 1;
@@ -644,12 +659,61 @@ static void cut(uint8_t k) {
     sfx_play(SFX_BITE);
     hud_score();
 }
-// A beetle bites: the tail end comes off.
-#define shrink() cut(TAIL())
+// The noodle's colors (1-3: the body's palette and the head's; the tail tip's
+// 3 is its grass mask), set straight on screen for a hit's flash; NULL puts its
+// own back. Play is never mid-fade while it flashes.
+extern uint16_t pal_bg[PAL_COUNT * 4], pal_obj[PAL_COUNT * 4];  // gfx.c: on screen
+extern volatile uint8_t pal_dirty;
+static const uint16_t hurt_white[3] = {RGB8(255, 255, 255), RGB8(255, 248, 232), RGB8(255, 255, 255)};
+static const uint16_t hurt_red[3] = {RGB8(96, 8, 16), RGB8(248, 56, 48), RGB8(255, 200, 176)};
+static void noodle_colors(const uint16_t *c) {
+    for (uint8_t i = 1; i < 4; i++) {
+        uint8_t b = (PLAY_PAL_NOODLE << 2) + i, o = (SPR_PAL_NOODLE << 2) + i, t = (SPR_PAL_TAIL << 2) + i;
+        pal_bg[b] = c ? c[i - 1] : pal_base_bg[b];
+        pal_obj[o] = c ? c[i - 1] : pal_base_obj[o];
+        if (i < 3) pal_obj[t] = c ? c[i - 1] : pal_base_obj[t];
+    }
+    pal_dirty = 1;
+}
 
-// The body's index nearest the head that a hazard hits: in spike run `run`'s
-// cells, or (run 0xFF) inside the 16x16 box at (hit_x, hit_y) px, a blade's.
-// None: the index just behind the tail.
+// A hit knocks a piece off the tail (with only a head and one segment left,
+// it's a crash), then the noodle flashes, safe from another, for HURT_FRAMES.
+static void hurt(void) {
+    if (hurt_timer) return;
+    if (noodle_len <= 2) {
+        crash();
+        return;
+    }
+    cut(TAIL());
+    hurt_timer = HURT_FRAMES;
+    noodle_colors(hurt_white);
+}
+#define shrink() hurt()
+
+// Every frame after a hit: the flash cycles white, red, its own colors, red.
+static void hurt_update(void) {
+    if (!hurt_timer || (--hurt_timer & 3)) return;
+    uint8_t f = (hurt_timer >> 2) & 3;
+    noodle_colors(f == 2 ? hurt_white : f & 1 ? hurt_red : NULL);
+}
+// Cut short (through a door, into a new room): its own colors again.
+static void hurt_end(void) {
+    if (!hurt_timer) return;
+    hurt_timer = 0;
+    noodle_colors(NULL);
+}
+// Just after a hit, the screen wiggles side to side (after the camera, before
+// the sprites are placed, so everything moves together).
+static void wiggle(void) {
+    if (hurt_timer <= HURT_FRAMES - WIGGLE_FRAMES) return;
+    int8_t w = hurt_timer > HURT_FRAMES - WIGGLE_FRAMES / 2 ? 2 : 1;
+    if (hurt_timer & 2) w = -w;
+    view_x += w;
+    scroll_x += w;
+}
+
+// A hazard reaches the body: spike run `run`'s cells, or (run 0xFF) the 16x16
+// box at (hit_x, hit_y) px, a blade's.
 static uint8_t hit_x, hit_y;
 static uint8_t body_hit(uint8_t run) {
     uint8_t j = body_i;
@@ -657,12 +721,12 @@ static uint8_t body_hit(uint8_t run) {
         uint8_t x = body_x[j], y = body_y[j];
         if (run != 0xFF) {
             uint8_t o = occupied[CELL(x, y)];
-            if ((o & OCC_SPIKE) && (o >> 6) == run) return j;
+            if ((o & OCC_SPIKE) && (o >> 6) == run) return 1;
         } else if ((uint8_t)((x << 3) - hit_x + 7) < 23 && (uint8_t)((y << 3) - hit_y + 7) < 23) {
-            return j;
+            return 1;
         }
     }
-    return j;  // TAIL() - 1: none
+    return 0;
 }
 
 // A beetle coiled tight: the floor it can reach (4-way, past no body or wall)
@@ -1085,9 +1149,8 @@ static void spikes_update(void) {
         if (s == spk_state[i]) continue;
         spk_state[i] = s;
         if (s == SPK_OUT) {
-            uint8_t k = body_hit(i);
-            if (k != (uint8_t)(TAIL() - 1)) cut(k);
             sfx_play(SFX_CRACK);
+            if (body_hit(i)) hurt();
         }
         spike_redraw(i);
     }
@@ -1101,12 +1164,55 @@ static uint8_t blade_can_go(uint8_t i, uint8_t x, uint8_t y) {
     return 1;
 }
 
-// Every frame: a blade at home waits for the head to come into its row or
+// Blade i touches the body: a piece comes off. Returns 1 on a crash.
+static uint8_t blade_touch(uint8_t i) {
+    if (hurt_timer) return 0;
+    // A quick look at its cells, then the body.
+    uint8_t x = bl_x[i], y = bl_y[i], x0 = x >> 3, y0 = y >> 3, any = 0;
+    for (uint8_t cy = y0; cy <= (uint8_t)((y + 15) >> 3); cy++)
+        for (uint8_t cx = x0; cx <= (uint8_t)((x + 15) >> 3); cx++)
+            any |= occupied[CELL(cx, cy)];
+    if (!(any & OCC_BODY)) return 0;
+    hit_x = x;
+    hit_y = y;
+    if (body_hit(0xFF)) hurt();
+    return dead_timer != 0;
+}
+
+// How far (px) blade i is from home.
+static uint8_t blade_out(uint8_t i) {
+    uint8_t dx = bl_x[i] > bl_hx[i] ? bl_x[i] - bl_hx[i] : bl_hx[i] - bl_x[i];
+    uint8_t dy = bl_y[i] > bl_hy[i] ? bl_y[i] - bl_hy[i] : bl_hy[i] - bl_y[i];
+    return dx + dy;
+}
+
+// Every frame: a trap at home waits for the head to come into its row or
 // column of blocks, shudders, shoots along it until it can't go on, and slides
-// home. Moving, it cuts the body it passes through.
+// home. A patrol goes out along its run and back, a px a frame, waiting a
+// moment at each end. Any blade knocks a piece off the body it touches.
 static void blades_update(void) {
     for (uint8_t i = 0; i < bl_count; i++) {
         uint8_t st = bl_state[i];
+        if (st >= BL_OUT) {
+            if (bl_timer[i]) {
+                bl_timer[i]--;
+            } else {
+                uint8_t d = st == BL_OUT ? bl_dir[i] : bl_dir[i] ^ 1;  // DIR_* pairs differ in bit 0
+                switch (d) {
+                    case DIR_RIGHT: bl_x[i]++; break;
+                    case DIR_LEFT: bl_x[i]--; break;
+                    case DIR_UP: bl_y[i]--; break;
+                    default: bl_y[i]++; break;
+                }
+                uint8_t far = blade_out(i);
+                if (st == BL_OUT ? far == bl_len[i] : !far) {
+                    bl_state[i] = st == BL_OUT ? BL_IN : BL_OUT;
+                    bl_timer[i] = PATROL_PAUSE;
+                }
+            }
+            if (blade_touch(i)) return;
+            continue;
+        }
         if (st == BL_REST) {
             if (bl_timer[i]) {
                 bl_timer[i]--;
@@ -1156,17 +1262,7 @@ static void blades_update(void) {
         }
         bl_x[i] = x;
         bl_y[i] = y;
-        // What it passes through: a quick look at its cells, then the body.
-        uint8_t x0 = x >> 3, y0 = y >> 3, any = 0;
-        for (uint8_t cy = y0; cy <= (uint8_t)((y + 15) >> 3); cy++)
-            for (uint8_t cx = x0; cx <= (uint8_t)((x + 15) >> 3); cx++)
-                any |= occupied[CELL(cx, cy)];
-        if (!(any & OCC_BODY)) continue;
-        hit_x = x;
-        hit_y = y;
-        uint8_t k = body_hit(0xFF);
-        if (k != (uint8_t)(TAIL() - 1)) cut(k);
-        if (dead_timer) return;
+        if (blade_touch(i)) return;
     }
 }
 
@@ -1195,6 +1291,7 @@ void play_update(void) BANKED {
             }
             return;
         }
+        hurt_end();
         if (slide_k < step_delay) slide_k++;
         camera_update(0);
         noodle_draw();
@@ -1225,9 +1322,11 @@ void play_update(void) BANKED {
     spikes_update();
     blades_update();
     if (dead_timer) return;
+    hurt_update();
     if (!door_open && all && !left) unlock();
     if (slide_k < step_delay) slide_k++;
     camera_update(0);
+    wiggle();
     noodle_draw();
     enemies_draw();
     blades_draw();
