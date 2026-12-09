@@ -46,6 +46,8 @@ export const DUNGEON = {
     mark: [[101, 115, 146], [199, 207, 221], [146, 161, 185], [26, 25, 50]],
     // Spikes: steel, the dark of the slot, and red for the slot about to fire.
     spike: [[101, 115, 146], [199, 207, 221], [24, 20, 37], [232, 48, 32]],
+    // Food, a blue gem: outline, blue, shine.
+    food: [[101, 115, 146], [26, 25, 50], [0, 190, 240], [200, 255, 255]],
   },
   // name: [cell x, cell y, palette] in the mock-up room, or { sheet, x, y (its
   // top-left pixel), palette, overlay }: an overlay draws our own marks over
@@ -80,6 +82,8 @@ export const DUNGEON = {
     PLATE_WARN: { sheet: sheet('Set 3.0.png'), x: 0, y: 0, pal: 'spike', overlay: { x: 1, y: 5, rows: ['333333', '333333'] } },
     SPIKE_D: { sheet: sheet('Set 3.0.png'), x: 48, y: 0, pal: 'spike' },
     SPIKE_R: { sheet: sheet('Set 3.0.png'), x: 48, y: 0, pal: 'spike' },
+    // Food: the small blue gem in the items sheet (row 10, column 4).
+    FOOD: { sheet: sheet('New Items [Update]/16x16 Items Black outline Pack v1.png'), x: 68, y: 164, pal: 'food' },
     DOOR_OPEN: ARCH,
     DOOR_SHUT: { ...ARCH, overlay: at(['........', '........', '...1..1.', '...1..1.', '...1..1.', '...1..1.', '...1..1.', '........']) },
     DOOR_LOCK: { ...ARCH, overlay: at(['..222222', '..222222', '..222200', '..222200', '..222220', '..222220', '..222222', '........']) },

@@ -40,7 +40,12 @@ static const uint16_t board[4] = {GRASS, C(112, 168, 72), C(72, 112, 48), C(24, 
 static const uint16_t walls[4] = {GRASS, C(184, 112, 72), C(128, 72, 48), C(48, 28, 24)};
 #endif
 static const uint16_t noodle[4] = {GRASS, C(40, 32, 16), C(232, 184, 48), C(252, 244, 208)};
+// Food: a red apple, or with the packs a blue gem.
+#ifdef ART_PACK
+static const uint16_t food[4] = {ART_FOOD_PAL};
+#else
 static const uint16_t food[4] = {GRASS, C(72, 16, 24), C(216, 48, 48), C(255, 208, 200)};
+#endif
 // The stones: grey, and gold once the shape is made.
 #ifdef ART_PACK
 static const uint16_t marks[4] = {ART_MARK_PAL};
@@ -59,7 +64,13 @@ static const uint16_t spikes[4] = {ART_SPIKE_PAL};
 #else
 static const uint16_t spikes[4] = {GRASS, C(208, 212, 224), C(80, 84, 104), C(232, 48, 32)};
 #endif
+// Steel (the blades; the skeleton and its bones share it): the skeleton's
+// colors with the packs.
+#ifdef ART_PACK
+static const uint16_t steel[4] = {ART_STEEL_PAL};
+#else
 static const uint16_t steel[4] = {0, C(240, 244, 255), C(144, 152, 176), C(32, 32, 48)};
+#endif
 // The HUD row (the GB Studio font): dark band, light letters.
 static const uint16_t hud[4] = {C(24, 40, 24), C(24, 40, 24), C(136, 192, 88), C(232, 244, 216)};
 

@@ -368,7 +368,7 @@ BOARD_TILES.push(...Object.values(PACK_ONLY));
 const BUTTON_FIRST = BOARD_TILES.indexOf(doorOpen) + 1;
 const PLATE_AT = BOARD_TILES.indexOf(plate);
 export const BOARD_NAMES = {
-  GRASS_TL: 0, GRASS_TR: 1, GRASS_BL: 2, GRASS_BR: 3,
+  GRASS_TL: 0, GRASS_TR: 1, GRASS_BL: 2, GRASS_BR: 3, FOOD: BOARD_TILES.indexOf(food),
   DOOR_SHUT: BOARD_TILES.indexOf(doorShut), DOOR_OPEN: BOARD_TILES.indexOf(doorOpen), DOOR_LOCK: BOARD_TILES.indexOf(doorLock),
   // BUTTON_<glyph>_<quarter>: BUTTON_PLAIN_TL ... BUTTON_TIMED_BR
   ...Object.fromEntries(Object.keys(glyphs).flatMap((g, i) => ['TL', 'TR', 'BL', 'BR'].map((q, k) => [`BUTTON_${g.toUpperCase()}_${q}`, BUTTON_FIRST + i * 4 + k]))),
