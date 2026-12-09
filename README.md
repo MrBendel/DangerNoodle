@@ -92,6 +92,12 @@ nothing on the Color.
 
 - `artwork/fonts/font-sheet.png`: the three proportional fonts (from RogueGB).
 - `artwork/Fonts for GB Studio/`: the 8×8 tile font and the dialog frame.
+- `artwork/Asset Packs/` (not in git): purchased packs, mostly SnowHex's (Dungeon
+  Gathering and its expansions, Pixel Plains, Hex), plus BURST VFX. They can be used
+  in the game but not redistributed, edited or not, so they and anything made from
+  them (`artwork/private/`) are ignored by git. A clone without them must still build
+  with the placeholder art. Credit SnowHex in the game's credits (Pixel Plains asks
+  for it).
 - `tools/tile-art.mjs`: placeholder art as ASCII: the noodle and food (8×8: the noodle
   moves on an 8×8 grid), 8 px walls, and 16×16 floor blocks (the Zelda-style grid that
   enemies use too).

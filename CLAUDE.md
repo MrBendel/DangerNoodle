@@ -29,3 +29,10 @@
   to 14x14 blocks scroll (`src/room.c`: the whole room sits in the 32x32 background
   map). Placeholder art is ASCII in `tools/tile-art.mjs`.
 - Never commit build output or the extracted `tools/.gbdk-*` folders.
+- Purchased art (`artwork/Asset Packs/`) and anything made from it (`artwork/private/`)
+  must never be committed, pushed or published anywhere: the licences forbid
+  redistributing the files or altered versions. Both folders are in `.gitignore`;
+  don't `git add -f` them, and don't copy pack pixels into committed files (no
+  ASCII redraws in `tools/tile-art.mjs`, no PNGs elsewhere in `artwork/`). The build
+  must keep working without them (cloud sessions and clones won't have them): fall
+  back to the placeholder art.

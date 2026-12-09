@@ -8,5 +8,10 @@ scratch/
 node_modules/
 __pycache__/
 
-# Purchased art packs: their licences may not allow redistributing the files.
+# Purchased art packs (SnowHex's Dungeon Gathering, Pixel Plains and others):
+# usable in the game, but neither the files nor altered versions of them may be
+# redistributed, so they never go in this public repository. Art made from them
+# (recolours, cut-up sheets) goes in artwork/private/.
 artwork/packs/
+artwork/Asset Packs/
+artwork/private/
