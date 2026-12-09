@@ -7,7 +7,7 @@
   "play-corners": "e152d0ce",
   "play-shape-made": "0bfddda0",
   "play-next-room": "9aa10f88",
-  "title-room-pick": "028a8e81",
+  "title-room-pick": "dbe6a699",
   "room-beetle-cracked": "6446dcd7",
   "room-four-corners": "19b484f3",
   "room-slide": "68ab5f38",
@@ -15,7 +15,9 @@
   "map": "05da91ef",
   "treasure": "5f31a3f9",
   "room-spikes-out": "0d163995",
-  "room-blade": "0a0f8457",
-  "room-patrol": "fa060289",
-  "room-beetle-loose-coil": "bdc847b1"
+  "room-blade": "5fbe58ca",
+  "room-patrol": "afb7de14",
+  "room-beetle-loose-coil": "bdc847b1",
+  "room-bone": "6d0509d5",
+  "room-skeleton-pile": "dd886027"
 }

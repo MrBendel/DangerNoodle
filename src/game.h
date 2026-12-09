@@ -25,7 +25,7 @@
 #define ROOM_BH_MAX 14
 #define ROOM_TH_MAX (3 + 2 * ROOM_BH_MAX)
 // The dungeon (room.c): its rooms on a grid, joined by doors on their sides.
-#define ROOM_COUNT 14
+#define ROOM_COUNT 15
 #define DUNGEON_W 4
 #define DUNGEON_H 4
 #define ROOM_GOAL 11  // the treasure room: the dungeon is cleared
@@ -86,14 +86,20 @@ extern uint8_t door_x, door_y;
 extern uint8_t room_doors[4];  // its sides' kinds (room.c D_*), by DIR_*
 extern uint8_t door_open;      // solved (this visit or before)
 
-// Enemies: beetles on the block grid. Coil round one (a ring of body it can't
-// get out of) to crack its shell, then eat it before it hardens again; it bites
-// a segment off you on its own clock if you're next to it.
+// Enemies on the block grid, two kinds. A beetle: coil round it (a ring of
+// body it can't get out of) to crack its shell, then eat it before it hardens
+// again; it bites a segment off you on its own clock if you're next to it. A
+// skeleton: when the head comes into its row or column of blocks it winds up
+// and throws a bone, which knocks a piece off the body it hits; coiled, it
+// falls apart, and the pile can be eaten before it gets up again.
 #define ENEMY_MAX 2
 #define EN_NONE 0
-#define EN_ARMORED 1
-#define EN_CRACKED 2
+#define EN_ARMORED 1  // a beetle's shell whole, a skeleton standing
+#define EN_CRACKED 2  // ... cracked, fallen apart: it can be eaten
+#define EK_BEETLE 0
+#define EK_SKELETON 1
 extern uint8_t en_count;  // in the room at the start
+extern uint8_t en_kind[ENEMY_MAX];  // EK_*
 extern uint8_t en_state[ENEMY_MAX];
 extern uint8_t en_cx[ENEMY_MAX], en_cy[ENEMY_MAX];  // its top-left cell
 

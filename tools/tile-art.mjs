@@ -472,3 +472,101 @@ export function asciiTile(rows, name = 'tile') {
   }
   return out;
 }
+
+// --- The skeleton (a 16x16 sprite, 1 bone white, 2 grey, 3 outline): a
+// placeholder for the pack's (tools/pack-art.mjs SKELETON), with the same
+// animations and frame counts, which src/play.c counts on: walking (standing,
+// then two strides), throwing (winding up, letting go), fallen apart (a pile,
+// then getting up), and its bone, spinning ---
+const skFront = [
+  '................',
+  '.....333333.....',
+  '....31111113....',
+  '...3111111113...',
+  '...3133113313...',
+  '...3133113313...',
+  '...3111111113...',
+  '....31212123....',
+  '.....333333.....',
+  '...3.31111.3....',
+  '..313.3223.313..',
+  '...3.31111.3....',
+  '.....32112......',
+  '.....31.13......',
+  '.....31.13......',
+  '....333.333.....',
+];
+const skBack = skFront.map((r, y) => (y === 4 || y === 5 ? '...3111111113...' : y === 7 ? '....31111113....' : r));
+const skSide = [
+  '................',
+  '.....333333.....',
+  '....31111113....',
+  '...3111111113...',
+  '...3111113313...',
+  '...3111113313...',
+  '...3111111113...',
+  '....3111212.....',
+  '.....33333......',
+  '.....311113.....',
+  '....3122213.....',
+  '.....311113.....',
+  '.....32112......',
+  '.....31.13......',
+  '.....31.13......',
+  '.....333333.....',
+];
+const skStride = (a, flip) => {
+  const legs = ['....31...13.....', '...31.....13....', '...33.....33....'];
+  const b = a.slice(0, 13).concat(legs);
+  return flip ? b.map((r, y) => (y >= 13 ? [...r].reverse().join('') : r)) : b;
+};
+const skWind = (a) => a.map((r, y) => (y === 0 ? '..........33....' : y === 1 ? '.....33333133...' : r));
+const skThrow = (a) => a.map((r, y) => (y === 9 ? '...3.311113.....' : y === 10 ? '..3123122213....' : y === 11 ? '..3133311113....' : r));
+const skPile = [
+  ...Array(7).fill('................'),
+  '......3333......',
+  '.....311113.....',
+  '....31331133....',
+  '....31111113....',
+  '.....312123.....',
+  '..33.333333.33..',
+  '.31133111133113.',
+  '..33.3.33.3.33..',
+  '................',
+];
+const skRising = [
+  ...Array(4).fill('................'),
+  '......3333......',
+  '.....311113.....',
+  '....31331133....',
+  '....31111113....',
+  '.....312123.....',
+  '.....333333.....',
+  '....3.3113.3....',
+  '...313.33.313...',
+  '...3.3111.3.....',
+  '.33..3.33.3.33..',
+  '3113.......3113.',
+  '.33.........33..',
+];
+const skBone = [
+  ...Array(6).fill('................'),
+  '....33....33....',
+  '...3113333113...',
+  '....311111113...',
+  '...3113333113...',
+  '....33....33....',
+  ...Array(5).fill('................'),
+];
+// 16x16 transposed: the bone on end.
+const transpose16 = (t) => t.map((_, y) => t.map((row) => row[y]).join(''));
+export const SKELETON_ANIMS = {
+  walk_right: [skSide, skStride(skSide), skStride(skSide, 1)],
+  walk_up: [skBack, skStride(skBack), skStride(skBack, 1)],
+  walk_down: [skFront, skStride(skFront), skStride(skFront, 1)],
+  throw_right: [skWind(skSide), skThrow(skSide)],
+  throw_up: [skWind(skBack), skBack],
+  throw_down: [skWind(skFront), skFront],
+  pile: [skPile, skRising],
+  bone: [skBone, skBone, transpose16(skBone), transpose16(skBone)],
+};

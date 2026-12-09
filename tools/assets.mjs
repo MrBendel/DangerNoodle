@@ -31,8 +31,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { BOARD_TILES, BOARD_NAMES, BOARD_DEFINES, NOODLE_SPRITE_TILES, asciiTile } from './tile-art.mjs';
-import { DUNGEON, packArtOn } from './pack-art.mjs';
+import { BOARD_TILES, BOARD_NAMES, BOARD_DEFINES, NOODLE_SPRITE_TILES, SKELETON_ANIMS, asciiTile } from './tile-art.mjs';
+import { DUNGEON, SKELETON, packArtOn } from './pack-art.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const GEN_DIR = path.join(ROOT, 'build', 'gen');
@@ -48,6 +48,9 @@ export const ASSETS = [
   { name: 'board', bank: true, ascii: BOARD_TILES, src: 'tools/tile-art.mjs', pack: DUNGEON, names: BOARD_NAMES, defines: BOARD_DEFINES },
   // The noodle's head and tail tip, which slide between cells as sprites.
   { name: 'noodle_spr', bank: true, ascii: NOODLE_SPRITE_TILES, src: 'tools/tile-art.mjs' },
+  // The skeleton and its bone: the pack's (tools/pack-art.mjs), or the placeholder.
+  { name: 'skeleton', kind: 'sprite', bank: true, images: skeletonImages, sources: skeletonSources,
+    mirror: { walk_left: 'walk_right', throw_left: 'throw_right' } },
   // Sprites go here as Danger Noodle gets art, e.g.:
   // { name: 'spr_noodle', kind: 'sprite', bank: true, dir: 'artwork/noodle',
   //   anims: { slither_right: numbered('noodle right', 4) }, mirror: { slither_left: 'slither_right' } },
@@ -206,6 +209,8 @@ function writeArtHeader(pack) {
     lines.push('// The purchased packs (tools/pack-art.mjs).', '#define ART_PACK 1');
     for (const [name, pal] of Object.entries(DUNGEON.palettes)) lines.push(`#define ART_${name.toUpperCase()}_PAL ${pal.map(rgb).join(', ')}`);
     lines.push(`#define ART_FLOOR ${rgb(DUNGEON.palettes.floor[0])}`);
+    // Sprites: the skeleton's colors, which the blades share (0: see-through).
+    lines.push(`#define ART_STEEL_PAL 0, ${SKELETON.palette.map(rgb).join(', ')}`);
   } else lines.push('// The placeholders (tools/tile-art.mjs): no ART_PACK.');
   lines.push('#endif', '');
   const file = path.join(GEN_DIR, 'art.h');
@@ -243,13 +248,59 @@ const spriteSources = (a) => {
   return Object.values(a.anims).flatMap(animFiles).map((f) => path.join(ROOT, a.dir, f));
 };
 
+/** A 16x16 RGBA image from ASCII rows ('.' clear, '1'-'3' light to dark). */
+const ASCII_GREYS = { 1: [255, 255, 255], 2: [160, 160, 160], 3: [32, 32, 32] };
+function asciiImage(rows) {
+  const rgba = new Uint8Array(16 * 16 * 4);
+  rows.forEach((r, y) => [...r].forEach((c, x) => {
+    if (c !== '.') rgba.set([...ASCII_GREYS[c], 255], (y * 16 + x) * 4);
+  }));
+  return { width: 16, height: 16, rgba };
+}
+
+/**
+ * The skeleton's frames (`images` of a sprite asset: name -> 16x16 RGBA images):
+ * with the packs, 16x16 boxes cut from its sheets, each pixel set to the nearest
+ * of SKELETON.palette's colors; without them, the placeholder.
+ */
+function skeletonImages() {
+  if (!packArtOn(ROOT)) return Object.fromEntries(Object.entries(SKELETON_ANIMS).map(([k, v]) => [k, v.map(asciiImage)]));
+  const out = {};
+  for (const [name, [file, row, frames, crop]] of Object.entries(SKELETON.anims)) {
+    const img = decodePng(fs.readFileSync(path.join(ROOT, SKELETON.dir, file)));
+    const [cx, cy] = crop ?? SKELETON.crop;
+    out[name] = frames.map((f) => {
+      const rgba = new Uint8Array(16 * 16 * 4);
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const i = ((row * 32 + cy + y) * img.width + f * 32 + cx + x) * 4;
+          if (img.rgba[i + 3] < 128) continue;
+          let best = null, bestD = Infinity;
+          for (const c of SKELETON.palette) {
+            const d = (img.rgba[i] - c[0]) ** 2 + (img.rgba[i + 1] - c[1]) ** 2 + (img.rgba[i + 2] - c[2]) ** 2;
+            if (d < bestD) [best, bestD] = [c, d];
+          }
+          rgba.set([...best, 255], (y * 16 + x) * 4);
+        }
+      }
+      return { width: 16, height: 16, rgba };
+    });
+  }
+  return out;
+}
+function skeletonSources() {
+  const files = [path.join(ROOT, 'tools', 'tile-art.mjs'), path.join(GEN_DIR, 'art.h')];
+  if (packArtOn(ROOT)) files.push(path.join(ROOT, 'tools', 'pack-art.mjs'), ...new Set(Object.values(SKELETON.anims).map(([f]) => path.join(ROOT, SKELETON.dir, f))));
+  return files;
+}
+
 /** Convert a sprite asset (see the header comment) into its C arrays. */
 export function buildSprite(a) {
-  const dir = path.join(ROOT, a.dir);
-  const animNames = [...Object.keys(a.anims), ...Object.keys(a.mirror ?? {})];
-  // Frame images per animation, in order.
-  const animImages = {};
-  for (const [name, v] of Object.entries(a.anims)) {
+  // Frame images per animation, in order: made by the asset (`images`), or PNGs.
+  const animImages = a.images ? a.images() : {};
+  const animNames = [...Object.keys(a.images ? animImages : a.anims), ...Object.keys(a.mirror ?? {})];
+  for (const [name, v] of Object.entries(a.images ? {} : a.anims)) {
+    const dir = path.join(ROOT, a.dir);
     const load = (f) => {
       const img = decodePng(fs.readFileSync(path.join(dir, f)));
       if (img.width !== 16 || img.height !== 16) throw new Error(`${a.dir}/${f}: expected 16x16, got ${img.width}x${img.height}`);
@@ -335,7 +386,7 @@ export function buildSprite(a) {
   if (columns.length > 255 || frames.length > 255) throw new Error(`${a.name}: too many columns or frames`);
   const NAME = a.name.toUpperCase();
   const header = [
-    `// Generated by tools/assets.mjs from ${a.dir}. Do not edit.`,
+    `// Generated by tools/assets.mjs from ${a.dir ?? 'tools/tile-art.mjs, tools/pack-art.mjs'}. Do not edit.`,
     `#ifndef GEN_${NAME}_H`, `#define GEN_${NAME}_H`, '#include <stdint.h>',
     `#define ${NAME}_COLUMN_COUNT ${columns.length}`,
     // The column with no pixels (255 if none): a frame using it there needs no sprite.
@@ -357,7 +408,7 @@ export function buildSprite(a) {
   for (const [rgb, i] of colorIndex) palette[i] = rgb555(rgb);
   for (let i = 3; i >= 1; i--) if (![...colorIndex.values()].includes(i)) palette[i] = palette[i + 1] ?? 0x7fff;
   const source = [
-    `// Generated by tools/assets.mjs from ${a.dir}. Do not edit.`,
+    `// Generated by tools/assets.mjs from ${a.dir ?? 'tools/tile-art.mjs, tools/pack-art.mjs'}. Do not edit.`,
     `#include "${a.name}.h"`,
     `const uint8_t ${a.name}_tiles[] = {`,
     ...columns.map((t) => '    ' + t.map(hex).join(', ') + ','),
@@ -388,7 +439,7 @@ export function buildAssets({ quiet = false } = {}) {
     const h = path.join(GEN_DIR, `${a.name}.h`);
     out.push(c);
     const sources = a.kind === 'sprite'
-      ? spriteSources(a)
+      ? (a.sources ? a.sources() : spriteSources(a))
       : [path.join(ROOT, a.src)];
     if (a.pack) {
       const sheets = new Set([a.pack.sheet, ...Object.values(a.pack.tiles).map((t) => t.sheet).filter(Boolean)]);
@@ -398,7 +449,7 @@ export function buildAssets({ quiet = false } = {}) {
     if (genTime > Math.max(self, ...sources.map((f) => fs.statSync(f).mtimeMs))) continue;
     if (a.kind === 'sprite') {
       const { header, source, stats } = buildSprite(a);
-      if (!quiet) console.log(`[assets] ${a.dir} -> build/gen/${a.name}.c (${stats.frames} frames, ${stats.columns} unique columns)`);
+      if (!quiet) console.log(`[assets] ${a.dir ?? a.name} -> build/gen/${a.name}.c (${stats.frames} frames, ${stats.columns} unique columns)`);
       fs.writeFileSync(h, bankHeader(a, header));
       fs.writeFileSync(c, bankSource(a, source));
       continue;

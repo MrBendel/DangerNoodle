@@ -7,7 +7,7 @@ import {
 } from './helpers.mjs';
 
 // The dungeon's rooms (src/room.c), by id.
-const ROOMS = { ENTRANCE: 0, TWO: 1, QUICK: 2, S: 3, CORNERS: 4, COIL: 5, RING: 6, GUARD: 7, HEADTAIL: 8, ORDER: 9, HEAVY: 10, TREASURE: 11, BLADES: 12, SPIKES: 13 };
+const ROOMS = { ENTRANCE: 0, TWO: 1, QUICK: 2, S: 3, CORNERS: 4, COIL: 5, RING: 6, GUARD: 7, HEADTAIL: 8, ORDER: 9, HEAVY: 10, TREASURE: 11, BLADES: 12, SPIKES: 13, BONES: 14 };
 const NONE = 0xFF;
 
 test('boots to the title screen and runs one loop per frame', () => {
@@ -341,7 +341,7 @@ test('LEFT and RIGHT on the title pick the room to start in', () => {
   emu.tap('RIGHT').tap('RIGHT');
   assert.equal(emu.v('room_id'), 2);
   emu.tap('LEFT').tap('LEFT').tap('LEFT');
-  assert.equal(emu.v('room_id'), 13, 'it wraps round');
+  assert.equal(emu.v('room_id'), 14, 'it wraps round');
   matchGolden(emu.idle(2), 'title-room-pick');
 });
 
@@ -451,6 +451,39 @@ test('a loose coil against the walls cracks it too', () => {
   pinnedPath(emu, [['UP', 1]]);  // (5, 2): shut
   assert.equal(emu.v('en_state'), 2, 'cracked');
   matchGolden(emu.idle(4), 'room-beetle-loose-coil');
+});
+
+// Skeletons (BONE THROWERS): skeleton 0 at cells (4, 4), 1 at (12, 10).
+const u8s = (emu, name, i, v) => emu.write8(emu.symbols.addr(name) + i, v);
+
+test('a skeleton throws a bone down its column at the head, and it knocks a piece off', () => {
+  const emu = room(ROOMS.BONES);
+  for (const i of [0, 1]) u8s(emu, 'en_timer', i, 250);  // no wandering
+  u8s(emu, 'en_cy', 1, 14);  // skeleton 1 on the bottom row: a long throw
+  turn(emu, 'RIGHT', 5);  // (12, 8): skeleton 1's column
+  emu.until((e) => e.read8(e.symbols.addr('en_throw') + 1) > 0, 30, 'the wind-up');
+  assert.equal(emu.read8(emu.symbols.addr('en_face') + 1), 2, 'facing up');
+  const cuts = emu.v('cuts');
+  emu.until((e) => e.read8(e.symbols.addr('bn_on') + 1), 30, 'the bone thrown');
+  matchGolden(emu.idle(8), 'room-bone');
+  assert.equal(emu.read8(emu.symbols.addr('bn_on') + 1), 1, 'still flying');
+  emu.until((e) => !e.read8(e.symbols.addr('bn_on') + 1), 30, 'the bone lands');
+  assert.equal(emu.v('cuts'), cuts + 1, 'it hit the body');
+  assert.ok(emu.v('hurt_timer') > 0, 'flashing');
+  assert.equal(emu.v('dead_timer'), 0);
+});
+
+test('a coiled skeleton falls apart, and the pile can be eaten', () => {
+  const emu = room(ROOMS.BONES);
+  u8s(emu, 'en_state', 1, 0);  // just the one
+  u8s(emu, 'en_cx', 0, 2);  // in the top-left corner
+  u8s(emu, 'en_cy', 0, 2);
+  pinnedPath(emu, [['UP', 1], ['LEFT', 5], ['UP', 2], ['RIGHT', 3], ['UP', 2], ['UP', 1]]);
+  assert.equal(emu.v('en_state'), 2, 'fallen apart');
+  matchGolden(emu.idle(4), 'room-skeleton-pile');
+  turn(emu, 'LEFT', 2);  // (4, 2), then into the pile
+  assert.equal(emu.v('en_state'), 0, 'eaten');
+  doorOpens(emu);
 });
 
 test('the beetle bites a segment off when you are next to it', () => {

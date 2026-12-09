@@ -99,6 +99,16 @@ engine. Proposals, not decisions: change freely.
     segments. A coil is loose (also 2026-11-15): the floor it can reach is at
     most 24 cells (a flood fill, a bit per cell, stopping at 24), so a wide loop
     counts, and so does half a loop against a wall or in a corner.
+  - **Skeletons** (2026-12-08: enemies with weapons) wander and freeze like
+    beetles but don't bite: when the head comes into a skeleton's row or column
+    of blocks, it turns to face it, winds up (flashing red, 24 frames) and
+    throws a bone, 2 px a frame, from half a block out. The bone knocks a piece
+    off whatever part of the body it reaches first and stops at the walls; one
+    bone each in flight, 2 s between throws, none while held. Coiled, a
+    skeleton falls into a pile of bones that can be eaten like a cracked
+    beetle, twitching before it gets up. Art: DG Monsters Expansion's
+    bone-throwing skeleton (its archers' bows need more colors than a sprite
+    has). The room BONE THROWERS, east of the blade traps, has two.
 - **First dungeon (2026-11-13):** the demo rooms, an entrance and a treasure room on
   a 4x3 grid (`src/room.c` draws the map). Each side of a room has a door kind:
   wall, open, a shutter (open once the room on one side is solved), or locked.

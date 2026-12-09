@@ -86,6 +86,28 @@ export const DUNGEON = {
   },
 };
 
+// The skeleton (DG Monsters Expansion): a 16x16 box out of each 32x32 frame of
+// its sheets, every pixel mapped to the nearest of three colors (light to dark;
+// it shares the blades' sprite palette). The sheets' rows face down, right, up,
+// left; left is right flipped. Each animation: [sheet, row, frames], with the
+// same names and frame counts as the placeholder (tools/tile-art.mjs).
+const SKELETONS = 'artwork/Asset Packs/DG Monsters Expansion/Skeletons';
+export const SKELETON = {
+  dir: SKELETONS,
+  crop: [8, 9],
+  palette: [[255, 255, 255], [170, 180, 204], [14, 7, 27]],
+  anims: {
+    walk_right: ['1Skeleton-Run.png', 1, [0, 1, 5]],
+    walk_up: ['1Skeleton-Run.png', 2, [0, 1, 5]],
+    walk_down: ['1Skeleton-Run.png', 0, [0, 1, 5]],
+    throw_right: ['1Skeleton-Throwing.png', 1, [2, 5]],
+    throw_up: ['1Skeleton-Throwing.png', 2, [2, 5]],
+    throw_down: ['1Skeleton-Throwing.png', 0, [2, 5]],
+    pile: ['1Skeleton-Death 2.png', 0, [7, 3]],  // fallen apart, and getting up
+    bone: ['1Skeleton-Bone.png', 0, [0, 1, 2, 3], [8, 8]],  // its own crop
+  },
+};
+
 /** Use the pack art? Only if it's there and not switched off. */
 export function packArtOn(root) {
   if (process.env.NOODLE_ART === 'placeholder') return false;

@@ -19,7 +19,7 @@
 // (a shutter is D_MINE on one side and D_THEIRS on the other.)
 //
 // Objects: O_STONES n then n cells (x, y); O_BUTTON flags then its block
-// (bx, by); O_BEETLE then its block; O_KEY then its cell; O_SPIKES then its
+// (bx, by); O_BEETLE then its block; O_SKELETON then its block; O_KEY then its cell; O_SPIKES then its
 // wall (DIR_*), first cell along it, length and phase (frames into the spike
 // clock, < SPIKE_PERIOD); O_BLADE then its block (a trap); O_PATROL then its
 // block, its way (DIR_*) and how many blocks it goes; O_END. Block (bx, by) is
@@ -30,6 +30,7 @@
 #define O_BUTTON 2
 #define O_BEETLE 3
 #define O_KEY 4
+#define O_SKELETON 8
 #define O_SPIKES 5
 #define O_BLADE 6
 #define O_PATROL 7
@@ -59,6 +60,8 @@ static const uint8_t guard[] = {O_BEETLE, 3, 1, O_BUTTON, SW_LATCH | SW_HEAVY, 6
 static const uint8_t blades[] = {
     O_BLADE, 7, 2, O_PATROL, 0, 4, DIR_RIGHT, 4, O_PATROL, 2, 4, DIR_RIGHT, 4,
     O_BUTTON, SW_LATCH, 6, 6, O_END};
+// Two skeletons throwing bones down the rows and columns they stand in.
+static const uint8_t bones[] = {O_SKELETON, 1, 1, O_SKELETON, 5, 4, O_END};
 // Spikes in three walls, firing in turn; the buttons are in the corners, where
 // the spikes stop (spikes never cover a switch).
 static const uint8_t spikes[] = {
@@ -72,7 +75,7 @@ static const uint8_t spikes[] = {
 //   THE RING      COIL A BEETLE   BEETLE GUARD    HEAD AND TAIL
 //   THE S         FOUR CORNERS    HEAVY BUTTONS   IN ORDER
 //   QUICK STEPS   TWO BUTTONS     ENTRANCE        TREASURE
-//                 SPIKE WALLS     BLADE TRAPS
+//                 SPIKE WALLS     BLADE TRAPS     BONE THROWERS
 // (the hazards: down from the entrance, a side trip.)
 static const Room rooms[ROOM_COUNT] = {
     {8, 7, 7, 6, 3, 3, 1, 2, 2, {D_LOCK, D_OPEN, D_THEIRS, D_OPEN}, empty, "ENTRANCE"},
@@ -87,8 +90,9 @@ static const Room rooms[ROOM_COUNT] = {
     {8, 7, 7, 8, 3, 3, 1, 3, 1, {D_WALL, D_MINE, D_THEIRS, D_WALL}, in_order, "IN ORDER"},
     {8, 7, 7, 8, 4, 4, 1, 2, 1, {D_THEIRS, D_WALL, D_WALL, D_MINE}, heavy, "HEAVY BUTTONS"},
     {8, 7, 7, 8, 3, 3, 2, 3, 2, {D_WALL, D_LOCK, D_WALL, D_WALL}, empty, "TREASURE"},
-    {8, 7, 7, 8, 3, 3, 1, 2, 3, {D_WALL, D_MINE, D_OPEN, D_WALL}, blades, "BLADE TRAPS"},
+    {8, 7, 7, 8, 3, 3, 1, 2, 3, {D_MINE, D_MINE, D_OPEN, D_WALL}, blades, "BLADE TRAPS"},
     {8, 7, 7, 8, 3, 3, 1, 1, 3, {D_THEIRS, D_WALL, D_WALL, D_WALL}, spikes, "SPIKE WALLS"},
+    {8, 7, 7, 8, 12, 12, 2, 3, 3, {D_WALL, D_THEIRS, D_WALL, D_WALL}, bones, "BONE THROWERS"},
 };
 
 uint8_t room_id;
@@ -101,7 +105,7 @@ uint8_t sw_first[SW_MAX], sw_n[SW_MAX];
 uint8_t sw_cx[SW_CELLS_MAX], sw_cy[SW_CELLS_MAX];
 uint8_t door_x, door_y;
 uint8_t en_count;
-uint8_t en_cx[ENEMY_MAX], en_cy[ENEMY_MAX];
+uint8_t en_cx[ENEMY_MAX], en_cy[ENEMY_MAX], en_kind[ENEMY_MAX];
 uint8_t key_x, key_y, key_shown;
 uint8_t spk_count;
 uint8_t spk_side[SPIKE_MAX], spk_from[SPIKE_MAX], spk_n[SPIKE_MAX], spk_phase[SPIKE_MAX];
@@ -256,7 +260,8 @@ void room_load(void) BANKED {
             o += 2;
             continue;
         }
-        if (kind == O_BEETLE) {
+        if (kind == O_BEETLE || kind == O_SKELETON) {
+            en_kind[en_count] = kind == O_SKELETON ? EK_SKELETON : EK_BEETLE;
             en_cx[en_count] = ROOM_X0 + (o[0] << 1);
             en_cy[en_count] = ROOM_Y0 + (o[1] << 1);
             en_count++;
