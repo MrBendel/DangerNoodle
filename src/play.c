@@ -437,7 +437,10 @@ static void room_begin(void) {
         spk_state[i] = SPK_IDLE;
         for (uint8_t k = 0; k < spk_n[i]; k++) {
             spike_at(i, k);
-            occupied[CELL(sp_x, sp_y)] |= OCC_SPIKE | (i << 6);
+            // Spikes never cover a switch, and a cell two walls share (a
+            // corner) keeps the first one's.
+            uint8_t *o = &occupied[CELL(sp_x, sp_y)];
+            if (!*o) *o = OCC_SPIKE | (i << 6);
         }
     }
     for (uint8_t i = 0; i < bl_count; i++) {

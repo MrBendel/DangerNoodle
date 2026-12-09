@@ -593,6 +593,24 @@ test('spike walls: the body beside them is cut when they fire, and they close th
   matchGolden(emu.idle(1), 'room-spikes-out');
 });
 
+test('spike walls: they stop short of the buttons, and every spike cell has one wall', () => {
+  const emu = room(ROOMS.SPIKES);
+  const occ = (x, y) => emu.read8(emu.symbols.addr('occupied') + ((y << 5) | x));
+  const OCC_SPIKE = 0x20;
+  const count = emu.v('spk_count');
+  let spikes = 0;
+  for (let y = 0; y < emu.v('room_th'); y++) {
+    for (let x = 0; x < emu.v('room_tw'); x++) {
+      const o = occ(x, y);
+      if (!(o & OCC_SPIKE)) continue;
+      spikes++;
+      assert.equal((o >> 1) & 15, 0, `a switch under the spikes at (${x}, ${y})`);
+      assert.ok(o >> 6 < count, `spikes at (${x}, ${y}) belong to no wall`);
+    }
+  }
+  assert.equal(spikes, 14 + 10 + 14);
+});
+
 test('spike walls: a hit on the head knocks a piece off too; on a noodle of two, it\'s a crash', () => {
   const emu = path(room(ROOMS.SPIKES), [['UP', 6]]);  // (7, 2), parked at the back wall
   setSpikeClock(emu, SPIKE_OUT - 1);

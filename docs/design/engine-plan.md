@@ -131,7 +131,9 @@ engine. Proposals, not decisions: change freely.
     open cells beside the run for half a second; while out, those cells are
     closed (the head parks). A cell's spike run is in its `occupied` bits, so the
     check is one pass over the body when a run fires, and a run redraws as two
-    strips (its plates, its cells).
+    strips (its plates, its cells). Spikes never cover a switch (a button half
+    under spikes reads as broken: 2026-12-08), and a cell two runs share keeps
+    the first run's; rooms end their runs at their buttons.
   - **Blades**, 16x16 sprites, two kinds. A **trap** rests on a block; when the
     head comes into its row or column of blocks it shudders (12 frames), shoots
     along it at 2 px a frame until the wall or another blade, slides back at 1 px,

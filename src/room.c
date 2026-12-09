@@ -59,9 +59,10 @@ static const uint8_t guard[] = {O_BEETLE, 3, 1, O_BUTTON, SW_LATCH | SW_HEAVY, 6
 static const uint8_t blades[] = {
     O_BLADE, 7, 2, O_PATROL, 0, 4, DIR_RIGHT, 4, O_PATROL, 2, 4, DIR_RIGHT, 4,
     O_BUTTON, SW_LATCH, 6, 6, O_END};
-// Spikes in three walls, firing in turn; the buttons are in the corners.
+// Spikes in three walls, firing in turn; the buttons are in the corners, where
+// the spikes stop (spikes never cover a switch).
 static const uint8_t spikes[] = {
-    O_SPIKES, DIR_UP, 2, 16, 0, O_SPIKES, DIR_LEFT, 2, 14, 60, O_SPIKES, DIR_DOWN, 2, 16, 120,
+    O_SPIKES, DIR_UP, 4, 14, 0, O_SPIKES, DIR_LEFT, 4, 10, 60, O_SPIKES, DIR_DOWN, 4, 14, 120,
     O_BUTTON, SW_LATCH, 0, 0, O_BUTTON, SW_LATCH, 0, 6, O_END};
 
 // The map (x right, y down), and the way through: west from the entrance, up
