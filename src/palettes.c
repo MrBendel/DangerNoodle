@@ -42,7 +42,11 @@ static const uint16_t walls[4] = {GRASS, C(184, 112, 72), C(128, 72, 48), C(48, 
 static const uint16_t noodle[4] = {GRASS, C(40, 32, 16), C(232, 184, 48), C(252, 244, 208)};
 static const uint16_t food[4] = {GRASS, C(72, 16, 24), C(216, 48, 48), C(255, 208, 200)};
 // The stones: grey, and gold once the shape is made.
+#ifdef ART_PACK
+static const uint16_t marks[4] = {ART_MARK_PAL};
+#else
 static const uint16_t marks[4] = {GRASS, C(200, 196, 168), C(120, 116, 96), C(64, 60, 48)};
+#endif
 static const uint16_t marks_lit[4] = {GRASS, C(255, 240, 160), C(255, 160, 40), C(136, 80, 24)};
 // The beetle (sprites: color 0 is see-through): a blue shell, soft pink once
 // cracked, red as it's about to bite.
@@ -50,7 +54,11 @@ static const uint16_t beetle[4] = {0, C(160, 216, 248), C(48, 104, 184), C(16, 2
 static const uint16_t beetle_soft[4] = {0, C(255, 228, 208), C(240, 136, 136), C(88, 24, 40)};
 static const uint16_t beetle_angry[4] = {0, C(255, 208, 128), C(232, 64, 40), C(64, 16, 16)};
 // Hazards: steel spikes (red holes before they fire), and steel blades.
+#ifdef ART_PACK
+static const uint16_t spikes[4] = {ART_SPIKE_PAL};
+#else
 static const uint16_t spikes[4] = {GRASS, C(208, 212, 224), C(80, 84, 104), C(232, 48, 32)};
+#endif
 static const uint16_t steel[4] = {0, C(240, 244, 255), C(144, 152, 176), C(32, 32, 48)};
 // The HUD row (the GB Studio font): dark band, light letters.
 static const uint16_t hud[4] = {C(24, 40, 24), C(24, 40, 24), C(136, 192, 88), C(232, 244, 216)};

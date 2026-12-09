@@ -151,17 +151,27 @@ export function toTiles({ width, height, rgba }) {
  * pixel mapped to the nearest color of its palette. Returns index -> 16 bytes.
  */
 function packTiles(a) {
-  const img = decodePng(fs.readFileSync(path.join(ROOT, a.pack.sheet)));
-  const [ox, oy] = a.pack.origin;
+  const sheets = new Map();
+  const load = (f) => {
+    if (!sheets.has(f)) sheets.set(f, decodePng(fs.readFileSync(path.join(ROOT, f))));
+    return sheets.get(f);
+  };
   const out = new Map();
-  for (const [name, [cx, cy, palName]] of Object.entries(a.pack.tiles)) {
+  for (const [name, spec] of Object.entries(a.pack.tiles)) {
     if (!(name in a.names)) throw new Error(`tools/pack-art.mjs: no board tile named ${name}`);
-    const pal = a.pack.palettes[palName];
+    // [cell x, cell y, palette] in the mock-up room, or { sheet, x, y, pal, overlay }.
+    const t0 = Array.isArray(spec)
+      ? { sheet: a.pack.sheet, x: a.pack.origin[0] + spec[0] * 8, y: a.pack.origin[1] + spec[1] * 8, pal: spec[2] }
+      : spec;
+    const img = load(t0.sheet);
+    const pal = a.pack.palettes[t0.pal];
+    if (!pal) throw new Error(`tools/pack-art.mjs: ${name}: no palette ${t0.pal}`);
     const t = [];
     for (let y = 0; y < 8; y++) {
       let lo = 0, hi = 0;
       for (let x = 0; x < 8; x++) {
-        const i = ((oy + cy * 8 + y) * img.width + ox + cx * 8 + x) * 4;
+        const sx = t0.x + x, sy = t0.y + y;
+        const i = (sy * img.width + sx) * 4;
         let best = 0, bestD = Infinity;
         if (img.rgba[i + 3] >= 128) {
           pal.forEach(([r, g, b], k) => {
@@ -169,6 +179,9 @@ function packTiles(a) {
             if (d < bestD) [best, bestD] = [k, d];
           });
         }
+        const o = t0.overlay;
+        const c = o && o.rows[sy - o.y]?.[sx - o.x];
+        if (c && c !== '.') best = Number(c);
         lo |= (best & 1) << (7 - x);
         hi |= (best >> 1) << (7 - x);
       }
@@ -377,7 +390,10 @@ export function buildAssets({ quiet = false } = {}) {
     const sources = a.kind === 'sprite'
       ? spriteSources(a)
       : [path.join(ROOT, a.src)];
-    if (a.pack) sources.push(artHeader, ...(pack ? [path.join(ROOT, a.pack.sheet), path.join(ROOT, 'tools', 'pack-art.mjs')] : []));
+    if (a.pack) {
+      const sheets = new Set([a.pack.sheet, ...Object.values(a.pack.tiles).map((t) => t.sheet).filter(Boolean)]);
+      sources.push(artHeader, ...(pack ? [...sheets].map((f) => path.join(ROOT, f)).concat(path.join(ROOT, 'tools', 'pack-art.mjs')) : []));
+    }
     const genTime = fs.existsSync(c) && fs.existsSync(h) ? fs.statSync(c).mtimeMs : 0;
     if (genTime > Math.max(self, ...sources.map((f) => fs.statSync(f).mtimeMs))) continue;
     if (a.kind === 'sprite') {

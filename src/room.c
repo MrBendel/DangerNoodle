@@ -367,7 +367,11 @@ static uint8_t cell(uint8_t x, uint8_t y) {
         if ((occ & OCC_SPIKE) && spk_state[occ >> 6] == SPK_OUT) {
             // Spikes out over the floor, from their wall.
             uint8_t s = spk_side[occ >> 6];
+#ifdef ART_PACK
+            cell_attr = PLAY_PAL_SPIKE;  // the pack's spikes stand up from the floor
+#else
             cell_attr = PLAY_PAL_SPIKE | (s == DIR_DOWN ? A_FLIPY : s == DIR_RIGHT ? A_FLIPX : 0);
+#endif
             return s >= DIR_UP ? T_SPIKE_D : T_SPIKE_R;
         }
         uint8_t id = (occ >> 1) & 15;

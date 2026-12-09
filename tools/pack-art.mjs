@@ -9,8 +9,24 @@
 // draws rooms the placeholder way (src/room.c, ART_PACK).
 import fs from 'node:fs';
 import path from 'node:path';
+import { glyphs } from './tile-art.mjs';
 
 const DUNGEON_GATHERING = 'artwork/Asset Packs/Dungeon Gathering Full Ver. 1.1';
+const sheet = (f) => path.join(DUNGEON_GATHERING, f);
+
+// Buttons: Set 1.5's raised square plate (16x16 at 304, 32), our glyph (what
+// kind of button: tools/tile-art.mjs) pressed into its face in the dark color,
+// the head glyph's eyes in the highlight. src/palettes.c lights it gold when down.
+const buttons = Object.fromEntries(Object.entries(glyphs).flatMap(([g, rows]) => {
+  const overlay = { x: 309, y: 35, rows: rows.map((r) => r.replace(/2/g, 'x').replace(/3/g, '1').replace(/x/g, '3')) };
+  return ['TL', 'TR', 'BL', 'BR'].map((q, k) => [`BUTTON_${g.toUpperCase()}_${q}`,
+    { sheet: sheet('Set 1.5.png'), x: 304 + (k & 1) * 8, y: 32 + (k >> 1) * 8, pal: 'mark', overlay }]);
+}));
+
+// The back wall's door: the bottom of Set 1.1's arch (its left half; the right
+// is flipped), open; barred when shut; a slab with a keyhole when locked.
+const ARCH = { sheet: sheet('Set 1.1.png'), x: 176, y: 72, pal: 'wall' };
+const at = (rows) => ({ x: ARCH.x, y: ARCH.y, rows });
 
 // The dungeon: walls and floor, taken from the third mock-up room in Dungeon
 // Gathering's "All tiles v2" sheet. Cells are 8x8, counted from the room's
@@ -25,8 +41,16 @@ export const DUNGEON = {
     floor: [[101, 115, 146], [90, 103, 134], [66, 76, 110], [42, 47, 78]],
     // The void around the rooms, then the bricks: highlight, light, mortar.
     wall: [[24, 20, 37], [199, 207, 221], [146, 161, 185], [66, 76, 110]],
+    // Switches (buttons, a shape's stones): highlight, face, outline. Lit, they
+    // turn gold (src/palettes.c).
+    mark: [[101, 115, 146], [199, 207, 221], [146, 161, 185], [26, 25, 50]],
+    // Spikes: steel, the dark of the slot, and red for the slot about to fire.
+    spike: [[101, 115, 146], [199, 207, 221], [24, 20, 37], [232, 48, 32]],
   },
-  // name: [cell x, cell y, palette]. Where a piece alternates (16 px patterns),
+  // name: [cell x, cell y, palette] in the mock-up room, or { sheet, x, y (its
+  // top-left pixel), palette, overlay }: an overlay draws our own marks over
+  // the pack's pixels ({ x, y, rows }: sheet pixels; '.' keeps the pack's, a digit
+  // is that palette color). Where a piece alternates (16 px patterns),
   // A is for even cells and B for odd ones. Pieces are drawn for the left side;
   // src/room.c flips them for the right.
   tiles: {
@@ -49,6 +73,16 @@ export const DUNGEON = {
     // The near wall: a brick ledge.
     W_NEAR_OUT: [0, 20, 'wall'], W_NEAR_CORNER: [1, 20, 'wall'],
     W_NEAR_A: [4, 20, 'wall'], W_NEAR_B: [5, 20, 'wall'],
+    ...buttons,
+    // Spikes, from Set 3.0's 8x8 floor trap: its slot (in the wall beside the
+    // cells it covers), the slot glowing red, and the spikes up.
+    PLATE: { sheet: sheet('Set 3.0.png'), x: 0, y: 0, pal: 'spike' },
+    PLATE_WARN: { sheet: sheet('Set 3.0.png'), x: 0, y: 0, pal: 'spike', overlay: { x: 1, y: 5, rows: ['333333', '333333'] } },
+    SPIKE_D: { sheet: sheet('Set 3.0.png'), x: 48, y: 0, pal: 'spike' },
+    SPIKE_R: { sheet: sheet('Set 3.0.png'), x: 48, y: 0, pal: 'spike' },
+    DOOR_OPEN: ARCH,
+    DOOR_SHUT: { ...ARCH, overlay: at(['........', '........', '...1..1.', '...1..1.', '...1..1.', '...1..1.', '...1..1.', '........']) },
+    DOOR_LOCK: { ...ARCH, overlay: at(['..222222', '..222222', '..222200', '..222200', '..222220', '..222220', '..222222', '........']) },
   },
 };
 

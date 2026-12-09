@@ -293,7 +293,7 @@ const buttonBase = [
   '..333333333333..',
   '................',
 ];
-const glyphs = {
+export const glyphs = {
   plain: ['......', '..22..', '.2..2.', '.2..2.', '..22..', '......'],
   one: ['..22..', '.222..', '..22..', '..22..', '..22..', '.2222.'],
   two: ['.222..', '2..22.', '...22.', '..22..', '.22...', '22222.'],
@@ -365,8 +365,14 @@ BOARD_TILES.push(...Object.values(PACK_ONLY));
 
 // Board tiles by name, for the pack art to replace (tools/pack-art.mjs). The
 // pack-only ones are also #defined in build/gen/board.h as BOARD_<name>.
+const BUTTON_FIRST = BOARD_TILES.indexOf(doorOpen) + 1;
+const PLATE_AT = BOARD_TILES.indexOf(plate);
 export const BOARD_NAMES = {
   GRASS_TL: 0, GRASS_TR: 1, GRASS_BL: 2, GRASS_BR: 3,
+  DOOR_SHUT: BOARD_TILES.indexOf(doorShut), DOOR_OPEN: BOARD_TILES.indexOf(doorOpen), DOOR_LOCK: BOARD_TILES.indexOf(doorLock),
+  // BUTTON_<glyph>_<quarter>: BUTTON_PLAIN_TL ... BUTTON_TIMED_BR
+  ...Object.fromEntries(Object.keys(glyphs).flatMap((g, i) => ['TL', 'TR', 'BL', 'BR'].map((q, k) => [`BUTTON_${g.toUpperCase()}_${q}`, BUTTON_FIRST + i * 4 + k]))),
+  PLATE: PLATE_AT, PLATE_WARN: PLATE_AT + 1, SPIKE_D: PLATE_AT + 2, SPIKE_R: PLATE_AT + 3,
   ...Object.fromEntries(Object.keys(PACK_ONLY).map((k, i) => [k, PACK_FIRST + i])),
 };
 export const BOARD_DEFINES = Object.keys(PACK_ONLY);

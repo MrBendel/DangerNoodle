@@ -100,7 +100,7 @@ nothing on the Color.
   with the placeholder art. Credit SnowHex in the game's credits (Pixel Plains asks
   for it).
 - `tools/pack-art.mjs`: which pack tiles the game uses (Dungeon Gathering's walls
-  and floor so far): their places in the sheets and the 4-color palettes they're
+  and floor, doors in the back wall, buttons and spikes so far): their places in the sheets and the 4-color palettes they're
   reduced to, never pixels. With the packs, the build cuts them into `build/gen/`
   and defines `ART_PACK` (`build/gen/art.h`), and `src/room.c` draws the finer walls
   and the floor's border; without them it's the placeholders. Screens with the pack
