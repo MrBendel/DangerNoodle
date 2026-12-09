@@ -5,6 +5,7 @@
 #include <gb/cgb.h>
 #include <string.h>
 #include "gfx.h"
+#include "art.h"  // generated: the purchased packs' palettes (ART_PACK)
 
 #define C(r, g, b) RGB8(r, g, b)
 
@@ -28,9 +29,16 @@ void palettes_title(void) BANKED {
 
 // Play. Color 0 is the grass on every board palette, so the noodle and the
 // food sit on the same ground. Walls are bricks (1-3).
+// With the packs, the floor is dungeon stone (tools/pack-art.mjs).
+#ifdef ART_PACK
+#define GRASS ART_FLOOR
+static const uint16_t board[4] = {ART_FLOOR_PAL};
+static const uint16_t walls[4] = {ART_WALL_PAL};
+#else
 #define GRASS C(136, 192, 88)
 static const uint16_t board[4] = {GRASS, C(112, 168, 72), C(72, 112, 48), C(24, 40, 24)};
 static const uint16_t walls[4] = {GRASS, C(184, 112, 72), C(128, 72, 48), C(48, 28, 24)};
+#endif
 static const uint16_t noodle[4] = {GRASS, C(40, 32, 16), C(232, 184, 48), C(252, 244, 208)};
 static const uint16_t food[4] = {GRASS, C(72, 16, 24), C(216, 48, 48), C(255, 208, 200)};
 // The stones: grey, and gold once the shape is made.

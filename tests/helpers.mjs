@@ -7,7 +7,19 @@ import {
 } from '../harness/node.mjs';
 
 export { assert, ROOT };
-const GOLDENS = path.join(ROOT, 'tests', 'goldens.json');
+// Screens built with the purchased packs' art (build/gen/art.h has ART_PACK)
+// can't be checked against the placeholders' goldens; theirs stay private with
+// the art (artwork/private/, never committed).
+const PACK_ART = (() => {
+  try {
+    return fs.readFileSync(path.join(ROOT, 'build', 'gen', 'art.h'), 'utf8').includes('#define ART_PACK');
+  } catch {
+    return false;
+  }
+})();
+const GOLDENS = PACK_ART
+  ? path.join(ROOT, 'artwork', 'private', 'goldens.json')
+  : path.join(ROOT, 'tests', 'goldens.json');
 const OUT = path.join(ROOT, 'build', 'test-output');
 
 /** Fresh emulator with convenience methods for tests. */
@@ -78,6 +90,7 @@ const readGoldens = () => (fs.existsSync(GOLDENS) ? JSON.parse(fs.readFileSync(G
  */
 function writeGolden(name, hash) {
   const lock = GOLDENS + '.lock';
+  fs.mkdirSync(path.dirname(GOLDENS), { recursive: true });
   const pause = new Int32Array(new SharedArrayBuffer(4));
   for (let tries = 0; ; tries++) {
     try {
@@ -100,7 +113,9 @@ function writeGolden(name, hash) {
 
 /**
  * Screen regression check. Compares a hash of the current frame against
- * tests/goldens.json. Run with UPDATE_GOLDENS=1 to accept new output.
+ * tests/goldens.json (artwork/private/goldens.json with the packs' art). Run
+ * with UPDATE_GOLDENS=1 to accept new output; a screen with no golden yet is
+ * recorded as it is.
  * A PNG of the current frame is always written to build/test-output/.
  */
 export function matchGolden(emu, name) {

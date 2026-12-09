@@ -1,0 +1,59 @@
+// Danger Noodle's art from the purchased packs in artwork/Asset Packs/. Their
+// licences forbid sharing the files or anything made from them, so the packs are
+// never committed (README, Art). This file holds only where each tile is in a
+// pack and the palette it's reduced to: no pixels. tools/assets.mjs reads the
+// tiles from the pack at build time into build/gen/ (also never committed).
+//
+// Without the packs (a clone, a cloud session), or with NOODLE_ART=placeholder,
+// the build uses the placeholder art in tools/tile-art.mjs instead, and the game
+// draws rooms the placeholder way (src/room.c, ART_PACK).
+import fs from 'node:fs';
+import path from 'node:path';
+
+const DUNGEON_GATHERING = 'artwork/Asset Packs/Dungeon Gathering Full Ver. 1.1';
+
+// The dungeon: walls and floor, taken from the third mock-up room in Dungeon
+// Gathering's "All tiles v2" sheet. Cells are 8x8, counted from the room's
+// top-left. Each becomes one board tile (tools/tile-art.mjs, BOARD_NAMES), every
+// pixel mapped to the nearest color of its palette.
+export const DUNGEON = {
+  sheet: path.join(DUNGEON_GATHERING, 'All tiles v2.png'),
+  origin: [991, 15],
+  palettes: {
+    // Color 0 is the bare floor: every board palette shares it (src/palettes.c),
+    // so the noodle, food and switches sit on the same stone.
+    floor: [[101, 115, 146], [90, 103, 134], [66, 76, 110], [42, 47, 78]],
+    // The void around the rooms, then the bricks: highlight, light, mortar.
+    wall: [[24, 20, 37], [199, 207, 221], [146, 161, 185], [66, 76, 110]],
+  },
+  // name: [cell x, cell y, palette]. Where a piece alternates (16 px patterns),
+  // A is for even cells and B for odd ones. Pieces are drawn for the left side;
+  // src/room.c flips them for the right.
+  tiles: {
+    // The floor: 16x16 slabs (T_GRASS's four quarters), a plain ring inside a
+    // key-pattern border along the walls.
+    GRASS_TL: [4, 12, 'floor'], GRASS_TR: [5, 12, 'floor'], GRASS_BL: [4, 13, 'floor'], GRASS_BR: [5, 13, 'floor'],
+    F_PLAIN: [3, 11, 'floor'],
+    F_BORD_T_A: [4, 10, 'floor'], F_BORD_T_B: [3, 10, 'floor'],
+    F_BORD_B_A: [4, 19, 'floor'], F_BORD_B_B: [5, 19, 'floor'],
+    F_BORD_L_A: [2, 12, 'floor'], F_BORD_L_B: [2, 13, 'floor'],
+    F_CORNER_T: [2, 10, 'floor'], F_CORNER_B: [2, 19, 'floor'],
+    // The back wall: a ledge over the void, then its face (in floor colors).
+    W_TOP_OUT: [28, 0, 'wall'], W_TOP_CORNER: [29, 0, 'wall'],
+    W_TOP_A: [14, 8, 'wall'], W_TOP_B: [15, 8, 'wall'],
+    W_FACE_OUT: [28, 1, 'wall'], W_FACE_CORNER: [29, 1, 'wall'],
+    W_FACE_A: [14, 9, 'floor'], W_FACE_B: [15, 9, 'floor'],
+    // The side walls: shadow on the outside, bricks on the inside.
+    W_SIDE_OUT_A: [0, 12, 'wall'], W_SIDE_OUT_B: [0, 13, 'wall'],
+    W_SIDE_A: [1, 12, 'wall'], W_SIDE_B: [1, 13, 'wall'],
+    // The near wall: a brick ledge.
+    W_NEAR_OUT: [0, 20, 'wall'], W_NEAR_CORNER: [1, 20, 'wall'],
+    W_NEAR_A: [4, 20, 'wall'], W_NEAR_B: [5, 20, 'wall'],
+  },
+};
+
+/** Use the pack art? Only if it's there and not switched off. */
+export function packArtOn(root) {
+  if (process.env.NOODLE_ART === 'placeholder') return false;
+  return fs.existsSync(path.join(root, DUNGEON.sheet));
+}

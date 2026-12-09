@@ -35,4 +35,6 @@
   don't `git add -f` them, and don't copy pack pixels into committed files (no
   ASCII redraws in `tools/tile-art.mjs`, no PNGs elsewhere in `artwork/`). The build
   must keep working without them (cloud sessions and clones won't have them): fall
-  back to the placeholder art.
+  back to the placeholder art. `tools/pack-art.mjs` says where the tiles are (no
+  pixels). With the packs present, also run the tests with `NOODLE_ART=placeholder`
+  before committing: that's what `tests/goldens.json` checks.

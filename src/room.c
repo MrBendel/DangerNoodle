@@ -292,6 +292,46 @@ void room_load(void) BANKED {
 }
 
 uint8_t cell_attr;
+
+#ifdef ART_PACK
+// The pack art's floor: a key-pattern border along the walls, a plain ring
+// inside it, then slabs (16x16, T_GRASS). Patterns that run 16 px take A on even
+// cells, B on odd; the right-hand side is the left flipped.
+static uint8_t floor_cell(uint8_t x, uint8_t y) {
+    uint8_t side = x == ROOM_X0 || x == room_x1;
+    cell_attr = x == room_x1 ? PLAY_PAL_BOARD | A_FLIPX : PLAY_PAL_BOARD;
+    if (y == ROOM_Y0) return side ? T_P(F_CORNER_T) : x & 1 ? T_P(F_BORD_T_B) : T_P(F_BORD_T_A);
+    if (y == room_y1) return side ? T_P(F_CORNER_B) : x & 1 ? T_P(F_BORD_B_B) : T_P(F_BORD_B_A);
+    if (side) return y & 1 ? T_P(F_BORD_L_B) : T_P(F_BORD_L_A);
+    if (x == ROOM_X0 + 1 || x == room_x1 - 1 || y == ROOM_Y0 + 1 || y == room_y1 - 1) return T_P(F_PLAIN);
+    return FLOOR_TILE(x, y);
+}
+
+// The pack art's walls: c counts in from the outside (0 the void's edge, 1 the
+// bricks), the right-hand ones flipped. The back wall's face is in floor colors.
+static uint8_t wall_cell(uint8_t x, uint8_t y) {
+    const uint8_t W = room_tw, B = room_th - 1;
+    uint8_t c = x;
+    cell_attr = PLAY_PAL_WALL;
+    if (x >= W - 2) {
+        c = W - 1 - x;
+        cell_attr |= A_FLIPX;
+    }
+    uint8_t odd = x & 1;
+    if (!y) return !c ? T_P(W_TOP_OUT) : c == 1 ? T_P(W_TOP_CORNER) : odd ? T_P(W_TOP_B) : T_P(W_TOP_A);
+    if (y == 1) {
+        if (!c) return T_P(W_FACE_OUT);
+        if (c == 1) return T_P(W_FACE_CORNER);
+        cell_attr = PLAY_PAL_BOARD;
+        return odd ? T_P(W_FACE_B) : T_P(W_FACE_A);
+    }
+    if (y == B) return !c ? T_P(W_NEAR_OUT) : c == 1 ? T_P(W_NEAR_CORNER) : odd ? T_P(W_NEAR_B) : T_P(W_NEAR_A);
+    odd = y & 1;
+    if (!c) return odd ? T_P(W_SIDE_OUT_B) : T_P(W_SIDE_OUT_A);
+    return odd ? T_P(W_SIDE_B) : T_P(W_SIDE_A);
+}
+#endif
+
 static uint8_t cell(uint8_t x, uint8_t y) {
     const uint8_t W = room_tw, B = room_th - 1;  // B: the near wall's row
     uint8_t d = door_cell(x, y);
@@ -340,8 +380,12 @@ static uint8_t cell(uint8_t x, uint8_t y) {
             cell_attr = sw_down[id] ? PLAY_PAL_LIT : PLAY_PAL_MARK;
             return sw_tile[id] + (x & 1) + ((y & 1) << 1);
         }
+#ifdef ART_PACK
+        return floor_cell(x, y);
+#else
         cell_attr = PLAY_PAL_BOARD;
         return FLOOR_TILE(x, y);
+#endif
     }
     // A spike plate: in a run along the wall beside its open cells.
     for (uint8_t i = 0; i < spk_count; i++) {
@@ -357,6 +401,9 @@ static uint8_t cell(uint8_t x, uint8_t y) {
         cell_attr = PLAY_PAL_SPIKE;
         return spk_state[i] == SPK_WARN ? T_PLATE_WARN : T_PLATE;
     }
+#ifdef ART_PACK
+    return wall_cell(x, y);
+#else
     // The walls, seen from a little above: tops all round, the side walls'
     // edges, the back wall's face, the near wall. The right-hand ones flip.
     cell_attr = PLAY_PAL_WALL;
@@ -365,6 +412,7 @@ static uint8_t cell(uint8_t x, uint8_t y) {
     if (y == B) return x == 1 || x == W - 2 ? T_WALL_CORNER : T_WALL_BOTTOM;
     if (x == 1 || x == W - 2) return T_WALL_EDGE;
     return T_WALL_FACE;
+#endif
 }
 
 uint8_t room_cell(uint8_t x, uint8_t y) BANKED {

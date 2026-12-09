@@ -6,6 +6,8 @@
 #include <gb/gb.h>
 #include <stdint.h>
 #include "gfx.h"
+#include "art.h"    // generated: ART_PACK with the purchased packs' art
+#include "board.h"  // generated: BOARD_<name>, the pack-only tiles
 
 // Tiles, in tools/tile-art.mjs's order.
 #define T_GRASS (SCENE_TILES + 0)        // a 16x16 floor block: 4 tiles, TL TR BL BR
@@ -43,6 +45,9 @@
 #define T_PLATE_WARN (SCENE_TILES + 64)
 #define T_SPIKE_D (SCENE_TILES + 65)     // spikes out over the floor, from the back wall (flip Y: the near wall)
 #define T_SPIKE_R (SCENE_TILES + 66)     // ... from the left wall (flip X: the right)
+// Tiles only the pack art draws (ART_PACK; tools/pack-art.mjs): the floor's
+// border and finer walls. T_P(W_TOP_A) is the back wall's top, and so on.
+#define T_P(name) (SCENE_TILES + BOARD_##name)
 // Background tile attributes (VRAM bank 1): bits 0-2 palette, 5 x flip, 6 y flip.
 #define A_FLIPX 0x20
 #define A_FLIPY 0x40

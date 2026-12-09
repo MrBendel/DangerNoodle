@@ -334,6 +334,18 @@ const spikeDown = [
   '........',
 ];
 
+// Tiles only the pack art draws (tools/pack-art.mjs; src/room.c, ART_PACK): finer
+// walls, and the floor's border. Here they're copies of the placeholders, never shown.
+const [grassTL] = quarters(grass, 'grass');
+const PACK_ONLY = {
+  F_PLAIN: grassTL, F_BORD_T_A: grassTL, F_BORD_T_B: grassTL, F_BORD_B_A: grassTL, F_BORD_B_B: grassTL,
+  F_BORD_L_A: grassTL, F_BORD_L_B: grassTL, F_CORNER_T: grassTL, F_CORNER_B: grassTL,
+  W_TOP_OUT: wallCap, W_TOP_CORNER: wallCap, W_TOP_A: wallCap, W_TOP_B: wallCap,
+  W_FACE_OUT: wallCap, W_FACE_CORNER: wallEdge, W_FACE_A: wallFace, W_FACE_B: wallFace,
+  W_SIDE_OUT_A: wallCap, W_SIDE_OUT_B: wallCap, W_SIDE_A: wallEdge, W_SIDE_B: wallEdge,
+  W_NEAR_OUT: wallCap, W_NEAR_CORNER: wallCorner, W_NEAR_A: wallBottom, W_NEAR_B: wallBottom,
+};
+
 export const BOARD_TILES = [
   ...quarters(grass, 'grass'),  // T_GRASS: 4 tiles
   wallCap, wallEdge, wallFace, wallBottom, wallCorner,  // T_WALL_CAP ... T_WALL_CORNER
@@ -348,6 +360,16 @@ export const BOARD_TILES = [
   mapRoom, mapHere, mapDoorH, mapDoorV, mapShutH, mapShutV,  // T_MAP_ROOM ...
   plate, plateWarn, spikeDown, transpose(spikeDown),  // T_PLATE, T_PLATE_WARN, T_SPIKE_D, T_SPIKE_R
 ];
+const PACK_FIRST = BOARD_TILES.length;
+BOARD_TILES.push(...Object.values(PACK_ONLY));
+
+// Board tiles by name, for the pack art to replace (tools/pack-art.mjs). The
+// pack-only ones are also #defined in build/gen/board.h as BOARD_<name>.
+export const BOARD_NAMES = {
+  GRASS_TL: 0, GRASS_TR: 1, GRASS_BL: 2, GRASS_BR: 3,
+  ...Object.fromEntries(Object.keys(PACK_ONLY).map((k, i) => [k, PACK_FIRST + i])),
+};
+export const BOARD_DEFINES = Object.keys(PACK_ONLY);
 
 // The noodle's moving ends as sprites (src/play.c slides them between cells):
 // 8x16 sprite mode, so each 8x8 picture is the top of a pair with a blank bottom.

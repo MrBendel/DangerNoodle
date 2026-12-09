@@ -4,6 +4,10 @@
 //   node tools/test.mjs              build + run all tests
 //   node tools/test.mjs --update     accept current screens as new goldens
 //   node tools/test.mjs shooting     only tests whose name matches "shooting"
+//
+// With the purchased art packs present, screens are checked against
+// artwork/private/goldens.json; NOODLE_ART=placeholder builds and checks the
+// placeholder art (tests/goldens.json, what clones and cloud sessions see).
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,5 +38,5 @@ const r = spawnSync(process.execPath, nodeArgs, {
   env: { ...process.env, ...(update ? { UPDATE_GOLDENS: '1' } : {}) },
 });
 if (r.error?.code === 'ETIMEDOUT') console.error(`[test] stopped after ${TIMEOUT_MS / 60000} minutes: probably a hang (a crashed ROM?)`);
-if (update && r.status === 0) console.log('[test] goldens updated (tests/goldens.json)');
+if (update && r.status === 0) console.log('[test] goldens updated');
 process.exit(r.status ?? 1);

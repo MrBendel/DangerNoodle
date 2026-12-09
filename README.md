@@ -51,6 +51,7 @@ extracted on first build.
 | `src/game_over.c` | Score and best; START returns to the title |
 | `tools/build.mjs` | The build: assets, compile, link, bank 0 and work RAM checks |
 | `tools/assets.mjs` | PNG → tiles and 16×16 sprite animations; ASCII-art tiles and 16×16 metatiles from `tools/tile-art.mjs` |
+| `tools/pack-art.mjs` | Where the game's tiles are in the purchased packs (coordinates and palettes, no pixels) |
 | `tools/fonts.mjs` | The font sheet → glyph tables for `text.c` |
 | `tools/serve.mjs` | The local playtest server (live rebuild + reload, saves replays to `replays/`) |
 | `tools/bundle.mjs` | The playtest page, emulator and ROM in one HTML file |
@@ -98,6 +99,14 @@ nothing on the Color.
   them (`artwork/private/`) are ignored by git. A clone without them must still build
   with the placeholder art. Credit SnowHex in the game's credits (Pixel Plains asks
   for it).
+- `tools/pack-art.mjs`: which pack tiles the game uses (Dungeon Gathering's walls
+  and floor so far): their places in the sheets and the 4-color palettes they're
+  reduced to, never pixels. With the packs, the build cuts them into `build/gen/`
+  and defines `ART_PACK` (`build/gen/art.h`), and `src/room.c` draws the finer walls
+  and the floor's border; without them it's the placeholders. Screens with the pack
+  art have their own goldens in `artwork/private/goldens.json`;
+  `NOODLE_ART=placeholder` builds and tests the placeholder art (`tests/goldens.json`,
+  what clones and cloud sessions check).
 - `tools/tile-art.mjs`: placeholder art as ASCII: the noodle and food (8×8: the noodle
   moves on an 8×8 grid), 8 px walls, and 16×16 floor blocks (the Zelda-style grid that
   enemies use too).
