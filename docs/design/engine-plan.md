@@ -73,8 +73,12 @@ engine. Proposals, not decisions: change freely.
   `tools/tile-art.mjs`). The head is a 16x16 sprite (two 8x16s) centered on its
   8x8 cell, the hit box: with the packs, the Pixel Plains dino's head, and the
   body takes its colors. Those characters are drawn side on only, so going up or
-  down the head keeps looking the way it last went across (`head_face`). Next:
-  the gulp bulge down the body, a springy sprite neck, squash on parking.
+  down the head keeps looking the way it last went across (`head_face`).
+  What it eats goes down as a lump (a 12x12 bead sprite, up to 3 at once,
+  `gulp` in `src/play.c`) at 2 px a frame along the body's cells, which stay
+  put on screen; the tail grows only when a lump reaches it (a lump cut off
+  with the tail grows anyway; a gold gem clears them). Next: a springy sprite
+  neck, squash on parking.
 - **Enemies** are 16×16 sprites on the block grid (RogueGB's `sprite_slot.c` draws
   16×16 characters); critters, keys and the bulge's highlight can be 8×8.
 - **Coil detection:** when the head moves next to its own body, flood-fill from each

@@ -156,6 +156,26 @@ const tailRight = compose([
   [['..1111.', '.122221', '1222222', '1222222', '.122221', '..1111.'], 0, 1],
   [BEAD.map((r) => r.replace(/3/g, '2')), 5, 0],
 ], '3');
+// A swallowed lump going down the body (src/play.c, gulp): a fat bead, 12x12
+// in a 16x16 sprite centered on the body, so it bulges out past the beads.
+const lump16 = [
+  '................',
+  '................',
+  '.....111111.....',
+  '...1133332211...',
+  '...1332222221...',
+  '..133222222221..',
+  '..132222222221..',
+  '..122222222221..',
+  '..122222222221..',
+  '..122222222221..',
+  '..122222222221..',
+  '...1222222221...',
+  '...1122222211...',
+  '.....111111.....',
+  '................',
+  '................',
+];
 /** Upside down: a down-facing piece faces up (8x16 sprites can't flip in Y alone). */
 const flipY = (t) => [...t].reverse();
 // Food: 1 outline and stem, 2 skin, 3 shine.
@@ -492,6 +512,8 @@ export const NOODLE_SPRITE_TILES = [
   beetleB.slice(0, 8), beetleB.slice(8),              // S_BEETLE + 2: its other step
   beetleCracked.slice(0, 8), beetleCracked.slice(8),  // S_BEETLE + 4
   blade.slice(0, 8), blade.slice(8),                  // S_BLADE
+  quarter16(lump16, 0, 0), quarter16(lump16, 0, 1),   // S_GULP: its left column
+  quarter16(lump16, 1, 0), quarter16(lump16, 1, 1),   // ... and its right
 ];
 
 /** 8 strings -> 16 bytes of 2bpp. */

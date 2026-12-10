@@ -159,6 +159,8 @@ static void hurt_end(void);
 #define S_BLADE 16
 #define SPR_BLADE (SPR_ENEMY + 2 * ENEMY_MAX)
 #define SPR_BONE (SPR_BLADE + 2 * BLADE_MAX)
+#define SPR_GULP (SPR_BONE + 2 * ENEMY_MAX)
+#define S_GULP 18   // a swallowed lump, 16x16: its left column, then (+2) its right
 // The skeleton's sprite tiles, after the noodle's (8x16 mode: an even tile).
 #define S_SKELETON ((NOODLE_SPR_TILE_COUNT + 1) & ~1)
 #if S_SKELETON + SKELETON_COLUMN_COUNT * 2 > 128
@@ -193,6 +195,44 @@ uint8_t dir_queue[2], dir_queued;
 #define TAIL() ((uint8_t)(body_i - noodle_len + 1))
 
 static void cover_in(uint8_t x, uint8_t y);
+
+// What it eats goes down as a lump, along the body to the tail, which grows when
+// it gets there. A lump sits at ring index gl_k, gl_f px on toward the tail
+// (the body's cells stay put on screen while the noodle moves, so it slides
+// down them); gl_n is what it's worth in segments (0: none).
+#define GULP_MAX 3
+#define GULP_SPEED 2  // px a frame
+uint8_t gl_k[GULP_MAX], gl_f[GULP_MAX], gl_n[GULP_MAX];
+static void gulp(uint8_t n) {
+    for (uint8_t i = 0; i < GULP_MAX; i++) {
+        if (gl_n[i]) continue;
+        gl_k[i] = body_i;
+        gl_f[i] = 0;
+        gl_n[i] = n;
+        return;
+    }
+    grow_pending += n;  // too many at once: straight to the tail
+}
+// Every frame: down a little; at the tail (or cut off with it), it grows.
+static void gulp_update(void) {
+    for (uint8_t i = 0; i < GULP_MAX; i++) {
+        if (!gl_n[i]) continue;
+        if ((gl_f[i] += GULP_SPEED) >= 8) {
+            gl_f[i] -= 8;
+            gl_k[i]--;
+        }
+        if ((uint8_t)(body_i - gl_k[i]) >= noodle_len - 1) {
+            grow_pending += gl_n[i];
+            gl_n[i] = 0;
+        }
+    }
+}
+// Segments swallowed, still on the way down.
+static uint8_t gulp_total(void) {
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < GULP_MAX; i++) n += gl_n[i];
+    return n;
+}
 
 // Room cell (x, y) is map tile (x + map_ox, y + map_oy), wrapping.
 static void put_now(uint8_t x, uint8_t y, uint8_t tile, uint8_t attr) {
@@ -329,6 +369,27 @@ static void noodle_draw(void) {
         ? dir_to(body_x[t] + tail_bx, body_y[t] + tail_by, body_x[t], body_y[t])
         : dir_to(body_x[t], body_y[t], body_x[u], body_y[u]));
     place(SPR_TAIL, (body_x[t] << 3) + tail_bx * back, (body_y[t] << 3) + tail_by * back);
+    // The lumps, under the head and tail: 16x16, centered on the body.
+    for (uint8_t i = 0; i < GULP_MAX; i++) {
+        uint8_t n = SPR_GULP + (i << 1);
+        if (!gl_n[i]) {
+            move_sprite(n, 0, 0);
+            move_sprite(n + 1, 0, 0);
+            continue;
+        }
+        uint8_t k = gl_k[i], k2 = k - 1, f = gl_f[i];
+        uint8_t px = (body_x[k] << 3) - 4, py = (body_y[k] << 3) - 4;
+        if (body_x[k2] > body_x[k]) px += f;
+        else if (body_x[k2] < body_x[k]) px -= f;
+        else if (body_y[k2] > body_y[k]) py += f;
+        else py -= f;
+        set_sprite_tile(n, S_GULP);
+        set_sprite_tile(n + 1, S_GULP + 2);
+        set_sprite_prop(n, SPR_PAL_NOODLE);
+        set_sprite_prop(n + 1, SPR_PAL_NOODLE);
+        place(n, px, py);
+        place(n + 1, px + 8, py);
+    }
 }
 
 // Sprites n and n + 1 at room px (px, py): frame f of the skeleton's sheet
@@ -577,6 +638,7 @@ static void room_begin(void) {
     }
     hurt_end();
     slow_timer = 0;
+    memset(gl_n, 0, sizeof(gl_n));
     if (!sw_count && !en_count) done = room_done[room_id] = 1;  // nothing to solve
     door_open = done;
     room_seen[room_id] = 1;
@@ -928,7 +990,7 @@ static void take_key(void) {
 
 static void eat_enemy(uint8_t i) {
     en_state[i] = EN_NONE;
-    grow_pending += EAT_GROW;
+    gulp(EAT_GROW);
     score += EAT_SCORE;
     if (score > best_score) best_score = score;
     sfx_play(SFX_EAT);
@@ -972,7 +1034,7 @@ static void step(void) {
     uint8_t occ = occupied[CELL(x, y)];
     uint8_t hazard = !door && (blade_at(x, y) || ((occ & OCC_SPIKE) && spk_state[occ >> 6] == SPK_OUT));
     // Unless it grows, the tail moves on this step: its cell is free to enter.
-    uint8_t grows = (grow_pending || ate) && noodle_len < NOODLE_MAX;
+    uint8_t grows = grow_pending && noodle_len < NOODLE_MAX;
     uint8_t tail = TAIL();
     if (!grows) occupied[CELL(body_x[tail], body_y[tail])] &= ~OCC_BODY;
     if (hazard || (!door && (!OPEN(x, y) || (occupied[CELL(x, y)] & OCC_BODY) || (e && en_state[e - 1] != EN_CRACKED)))) {
@@ -1011,8 +1073,7 @@ static void step(void) {
     head_by = head_y - y;
     if (grows) {
         noodle_len++;
-        if (grow_pending) grow_pending--;
-        else ate = 2;  // (the food's own segment, this move)
+        grow_pending--;
         tail_bx = tail_by = 0;  // the tail waits a move
     } else {
         cover_out(body_x[tail], body_y[tail]);
@@ -1036,12 +1097,12 @@ static void step(void) {
     slide_k = 0;
     if (key_shown && x == key_x && y == key_y) take_key();
     if (ate) {
-        // Food is worth room_food segments: one grew already this move.
-        grow_pending += room_food - (ate == 2 ? 1 : 0);
+        // Food is worth room_food segments, down the body to the tail.
+        uint8_t n = room_food;
         score++;
         switch (food_kind) {
             case GEM_RARE:
-                grow_pending += GEM_RARE_GROW;
+                n += GEM_RARE_GROW;
                 score += GEM_RARE_SCORE;
                 note("RARE GEM");
                 break;
@@ -1051,17 +1112,19 @@ static void step(void) {
                 break;
             case GEM_SHRINK: {
                 // Off the tail (not a hit: no flash, and it isn't counted).
-                grow_pending = 0;
-                uint8_t n = noodle_len > 3 + GEM_SHRINK_CUT ? GEM_SHRINK_CUT : noodle_len - 3;
-                if ((int8_t)n > 0) {
+                grow_pending = n = 0;
+                memset(gl_n, 0, sizeof(gl_n));
+                uint8_t m = noodle_len > 3 + GEM_SHRINK_CUT ? GEM_SHRINK_CUT : noodle_len - 3;
+                if ((int8_t)m > 0) {
                     uint8_t c = cuts;
-                    cut(TAIL() + n - 1);
+                    cut(TAIL() + m - 1);
                     cuts = c;
                 }
                 note("SHRUNK");
                 break;
             }
         }
+        if (n) gulp(n);
         if (score > best_score) best_score = score;
         if (++food_eaten == FOOD_PER_SPEEDUP) {
             food_eaten = 0;
@@ -1531,7 +1594,7 @@ void play_update(void) BANKED {
     if (exit_timer) {
         if (++exit_timer > EXIT_FRAMES) {
             uint8_t next = room_beyond(exit_side);
-            carry_len = noodle_len + grow_pending;
+            carry_len = noodle_len + grow_pending + gulp_total();
             entry_side = exit_side ^ 1;  // DIR_* pairs differ in bit 0
             entry_off = exit_off;
             if (room_small(room_id) && room_small(next)) slide_start(next);
@@ -1579,6 +1642,7 @@ void play_update(void) BANKED {
         if (!dead_timer) bones_update();
     }
     food_spin();
+    gulp_update();
     gem_update();
     if (dead_timer) return;
     hurt_update();

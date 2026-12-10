@@ -127,15 +127,41 @@ test('screen: a bigger room, scrolled', () => {
   matchGolden(emu.idle(30), 'play-big-room');
 });
 
-test('eating grows the noodle and scores', () => {
+/** Segments swallowed, still going down the body (play.c, gl_n). */
+const gulped = (emu) => [0, 1, 2].reduce((n, i) => n + emu.read8(emu.symbols.addr('gl_n') + i), 0);
+/** Wait for what it ate to reach the tail and grow there. */
+const digest = (emu) => emu.until((e) => !gulped(e) && !e.v('grow_pending'), 300, 'the tail growing');
+
+test('eating scores, and the tail grows when the lump gets down to it', () => {
   const emu = startGame();
   // Put the food right in front of the head.
   emu.write8(emu.symbols.addr('food_x'), emu.v('head_x') + 1);
   emu.write8(emu.symbols.addr('food_y'), emu.v('head_y'));
   moves(emu);
   assert.equal(emu.v('score', 'u16'), 1);
-  assert.equal(emu.v('noodle_len'), 4);
+  assert.equal(emu.v('noodle_len'), 3, 'not yet');
+  assert.equal(gulped(emu), emu.v('room_food'), 'on its way down');
   assert.notDeepEqual([emu.v('food_x'), emu.v('food_y')], [emu.v('head_x'), emu.v('head_y')], 'new food somewhere else');
+  digest(emu);
+  assert.equal(emu.v('noodle_len'), 4);
+});
+
+test('screen: a lump going down a long body', () => {
+  const emu = grow(startGame(), 6);
+  digest(emu);
+  const len = emu.v('noodle_len');
+  moves(emu.tap('DOWN'));  // round a bend
+  emu.write8(emu.symbols.addr('food_x'), emu.v('head_x'));
+  emu.write8(emu.symbols.addr('food_y'), emu.v('head_y') + 1);
+  moves(emu);
+  assert.equal(gulped(emu), emu.v('room_food'), 'swallowed');
+  const k0 = emu.read8(emu.symbols.addr('gl_k'));
+  emu.idle(10);
+  assert.ok(((k0 - emu.read8(emu.symbols.addr('gl_k'))) & 255) >= 2, 'it slides toward the tail');
+  assert.equal(emu.v('noodle_len'), len, 'the tail waits for it');
+  matchGolden(emu, 'play-gulp');
+  digest(emu);
+  assert.equal(emu.v('noodle_len'), len + emu.v('room_food'));
 });
 
 /** Eat n times: food put right in front of the head before each move. */
@@ -170,19 +196,20 @@ test('every fifth gem is a special one; it blinks, then turns blue', () => {
 test('a purple gem is worth more segments and points', () => {
   const emu = eatGem(startGame(), GEM_RARE);
   assert.equal(emu.v('score', 'u16'), 5);
-  assert.equal(emu.v('noodle_len') + emu.v('grow_pending'), 3 + emu.v('room_food') + 2);
+  assert.equal(emu.v('noodle_len') + emu.v('grow_pending') + gulped(emu), 3 + emu.v('room_food') + 2);
 });
 
 test('a gold gem takes segments off the tail', () => {
   const emu = eatGem(startGame(), GEM_RARE);
   emu.tap('DOWN');
-  while (emu.v('grow_pending')) moves(emu);
+  digest(emu);
   const len = emu.v('noodle_len');
   emu.write8(emu.symbols.addr('food_kind'), GEM_SHRINK);
   emu.write8(emu.symbols.addr('food_x'), emu.v('head_x'));
   emu.write8(emu.symbols.addr('food_y'), emu.v('head_y') + 1);  // below: it's heading down
   moves(emu);
-  assert.equal(emu.v('noodle_len'), len - 2, 'one grown, three off');
+  assert.equal(emu.v('noodle_len'), len - 3, 'three off');
+  assert.equal(gulped(emu) + emu.v('grow_pending'), 0, 'and nothing on its way down');
   assert.equal(emu.v('cuts'), 0, 'not a hit');
   assert.equal(emu.v('dead_timer'), 0);
 });
