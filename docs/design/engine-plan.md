@@ -67,6 +67,14 @@ engine. Proposals, not decisions: change freely.
 - **Turns and corners:** a body style is a straight segment and a bend, each drawn
   across and rotated (flips give the rest), and head and tail sprites (right, down
   and up drawn; left flipped).
+- **The noodle's look (2026-12-09, "not the Nokia snake"):** the body is round
+  beads, a cell each and a pixel wider, the one nearer the head on top (each
+  piece shows its bead under the start of the next: `compose` in
+  `tools/tile-art.mjs`). The head is a 16x16 sprite (two 8x16s) centered on its
+  8x8 cell, the hit box: with the packs, the Pixel Plains dino's head, and the
+  body takes its colors. Those characters are drawn side on only, so going up or
+  down the head keeps looking the way it last went across (`head_face`). Next:
+  the gulp bulge down the body, a springy sprite neck, squash on parking.
 - **Enemies** are 16×16 sprites on the block grid (RogueGB's `sprite_slot.c` draws
   16×16 characters); critters, keys and the bulge's highlight can be 8×8.
 - **Coil detection:** when the head moves next to its own body, flood-fill from each

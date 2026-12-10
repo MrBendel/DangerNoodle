@@ -213,18 +213,19 @@ test('round a bend, the head starts half out of it', () => {
   moves(emu.tap('UP'), 2);
   const bendX = emu.v('head_x') * 8;
   moves(emu.tap('RIGHT'));
-  const x = emu.read8(oam + 1) - 8;
+  const x = emu.read8(oam + 1) - 8 + 4;  // the 16x16 box's middle cell
   assert.ok(x - bendX >= 4, `head ${x - bendX} px out of the bend cell`);
 });
 
-test('the head sprite sits on its cell, whichever way it faces', () => {
+test('the head sprite (16x16) sits centered on its cell, whichever way it goes', () => {
   const emu = startGame();
   const oam = emu.symbols.addr('shadow_OAM');
   for (const dir of ['UP', 'LEFT', 'DOWN', 'RIGHT']) {
     moves(emu.tap(dir), 2);
     emu.until((e) => e.v('slide_k') === e.v('step_delay'), 30, 'the end of a slide');
-    const at = [emu.read8(oam + 1) - 8, emu.read8(oam) - 16];
-    assert.deepEqual(at, [emu.v('head_x') * 8, emu.v('head_y') * 8], `facing ${dir}`);
+    const at = [emu.read8(oam + 1) - 8 + 4, emu.read8(oam) - 16 + 4];
+    assert.deepEqual(at, [emu.v('head_x') * 8, emu.v('head_y') * 8], `going ${dir}`);
+    assert.equal(emu.v('head_face'), dir === 'LEFT' ? 1 : dir === 'RIGHT' ? 0 : emu.v('head_face'));
   }
 });
 
@@ -326,7 +327,7 @@ test('screen: game over', () => {
   matchGolden(settle(emu, GAME_OVER, 'game over screen'), 'game-over');
 });
 
-test('screen: corners (every bend has its divider on the tail side)', () => {
+test('screen: corners (the bead nearer the head on top, round every bend)', () => {
   const emu = grow(startGame(), 6);
   turn(emu, 'DOWN', 2);
   turn(emu, 'LEFT', 2);

@@ -39,7 +39,12 @@ static const uint16_t walls[4] = {ART_WALL_PAL};
 static const uint16_t board[4] = {GRASS, C(112, 168, 72), C(72, 112, 48), C(24, 40, 24)};
 static const uint16_t walls[4] = {GRASS, C(184, 112, 72), C(128, 72, 48), C(48, 28, 24)};
 #endif
+// The noodle: yellow, or with the packs the dino's teal.
+#ifdef ART_PACK
+static const uint16_t noodle[4] = {ART_NOODLE_PAL};
+#else
 static const uint16_t noodle[4] = {GRASS, C(40, 32, 16), C(232, 184, 48), C(252, 244, 208)};
+#endif
 // Food: a red apple, or with the packs a blue gem; the special gems
 // (GEM_*: src/game.h) are purple, green and gold.
 #ifdef ART_PACK

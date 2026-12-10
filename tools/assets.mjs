@@ -31,8 +31,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { BOARD_TILES, BOARD_NAMES, BOARD_DEFINES, NOODLE_SPRITE_TILES, SKELETON_ANIMS, asciiTile, squash } from './tile-art.mjs';
-import { DUNGEON, SKELETON, packArtOn } from './pack-art.mjs';
+import { BOARD_TILES, BOARD_NAMES, BOARD_DEFINES, NOODLE_SPRITE_TILES, NOODLE_NAMES, SKELETON_ANIMS, asciiTile, squash } from './tile-art.mjs';
+import { DUNGEON, SKELETON, NOODLE_HEAD, packArtOn } from './pack-art.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const GEN_DIR = path.join(ROOT, 'build', 'gen');
@@ -47,7 +47,7 @@ export const ASSETS = [
   // with the purchased packs, the dungeon's tiles come from them (tools/pack-art.mjs).
   { name: 'board', bank: true, ascii: BOARD_TILES, src: 'tools/tile-art.mjs', pack: DUNGEON, names: BOARD_NAMES, defines: BOARD_DEFINES },
   // The noodle's head and tail tip, which slide between cells as sprites.
-  { name: 'noodle_spr', bank: true, ascii: NOODLE_SPRITE_TILES, src: 'tools/tile-art.mjs' },
+  { name: 'noodle_spr', bank: true, ascii: NOODLE_SPRITE_TILES, src: 'tools/tile-art.mjs', pack: NOODLE_HEAD, names: NOODLE_NAMES, defines: [] },
   // The skeleton and its bone: the pack's (tools/pack-art.mjs), or the placeholder.
   { name: 'skeleton', kind: 'sprite', bank: true, images: skeletonImages, sources: skeletonSources,
     mirror: { walk_left: 'walk_right', throw_left: 'throw_right' } },

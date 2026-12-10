@@ -95,58 +95,67 @@ const wallCorner = [  // where the left wall meets the near wall
   '11111111',
 ];
 
-// --- 8x8: the noodle (1 outline, 2 scales, 3 belly and eyes) and its food ---
-// The body fills its cells edge to edge, one segment a cell: straight pieces with
-// a divider line on one edge only (left across, top down), so the segments run
-// into each other, and bends (src/play.c turns them to fit).
-// The head and tail tip are their own pieces, open where they meet the body, so
-// they slide out of it with no seam.
-const segment = [  // left to right; the divider on the left
-  '11111111',
-  '12222222',
-  '12232222',
-  '12222232',
-  '12322222',
-  '12222322',
-  '12222222',
-  '11111111',
+// --- 8x8: the noodle (1 outline, 2 scales, 3 shine) and its food ---
+// The body is a string of round beads, one a cell, each a little wider than its
+// cell so the one nearer the head overlaps it. A piece shows its own bead (from
+// the tail side) under the start of the next (toward the head): straight, or a
+// bend (src/play.c flips them to fit). The head is a 16x16 sprite, the tail tip
+// an 8x8 one, both sliding along over the body.
+const BEAD = [  // 9 wide, 8 tall: a cell and a pixel of overlap
+  '..11111..',
+  '.1332221.',
+  '133222221',
+  '122222221',
+  '122222221',
+  '122222221',
+  '.1222221.',
+  '..11111..',
 ];
-// A bend, its divider on the tail side like a segment's: from the left (the
-// divider down its left edge), turning down, the outside corner rounded. Flips
-// can't move the divider to another edge, so its rotation (transposed: from the
-// top, turning right) is a second tile; flips of the two give all eight turns.
-const bend = [
-  '11111...',
-  '1222211.',
-  '12232221',
-  '12222221',
-  '12222321',
-  '12322221',
-  '12222221',
-  '12222221',
+const BEAD_V = BEAD[0].split('').map((_, y) => BEAD.map((r) => r[y]).join(''));  // 8 wide, 9 tall
+/** An 8x8 tile of art pieces [rows, x, y], later ones on top; '.' shows what's under. */
+function compose(parts, under = '.') {
+  const g = Array.from({ length: 8 }, () => Array(8).fill(under));
+  for (const [rows, ox, oy] of parts) {
+    rows.forEach((row, y) => [...row].forEach((c, x) => {
+      const X = x + ox, Y = y + oy;
+      if (c !== '.' && X >= 0 && X < 8 && Y >= 0 && Y < 8) g[Y][X] = c;
+    }));
+  }
+  return g.map((r) => r.join(''));
+}
+// Across: the tail on the left, the next bead coming in on the right.
+const segment = compose([[BEAD, -3, 0], [BEAD, 5, 0]]);
+// A bend: from the left, turning down (its transpose: from the top, turning right).
+const bend = compose([[BEAD, -3, 0], [BEAD_V, 0, 5]]);
+// The head, 16x16 facing right (left is a flip; going up or down it keeps the way
+// it last faced). Its cell is the middle 8x8: it hangs 4 px over each side.
+// Drawn here for the placeholder art; with the packs it's the Pixel Plains dino's
+// (tools/pack-art.mjs).
+const head16 = [
+  '................',
+  '................',
+  '................',
+  '....111111111...',
+  '...13333332221..',
+  '..1332222222221.',
+  '..1322222211221.',
+  '..1222222213221.',
+  '..1222222222221.',
+  '..1222222211111.',
+  '...122222221....',
+  '....1111111.....',
+  '................',
+  '................',
+  '................',
+  '................',
 ];
-const headRight = [  // open at the back (left)
-  '111111..',
-  '2222221.',
-  '22312221',
-  '22222221',
-  '22222221',
-  '22312221',
-  '2222221.',
-  '111111..',
-];
-// The tip, its body going on to the right. Its own palette (play.c): 3 is grass,
-// masking the body it slides over so it keeps its taper.
-const tailRight = [
-  '33331111',
-  '33112222',
-  '31222222',
-  '12222222',
-  '12222222',
-  '31222222',
-  '33112222',
-  '33331111',
-];
+const quarter16 = (t, qx, qy) => t.slice(qy * 8, qy * 8 + 8).map((r) => r.slice(qx * 8, qx * 8 + 8));
+// The tip, its body going on to the right: a small bead under the next one. Its own
+// palette (play.c): 3 is the floor, masking the body piece it slides over.
+const tailRight = compose([
+  [['..1111.', '.122221', '1222222', '1222222', '.122221', '..1111.'], 0, 1],
+  [BEAD.map((r) => r.replace(/3/g, '2')), 5, 0],
+], '3');
 /** Upside down: a down-facing piece faces up (8x16 sprites can't flip in Y alone). */
 const flipY = (t) => [...t].reverse();
 // Food: 1 outline and stem, 2 skin, 3 shine.
@@ -471,10 +480,11 @@ const blade = [
   '......31',
   '.......3',
 ];
+// The head's quarters by name, for the pack art to replace (tools/pack-art.mjs).
+export const NOODLE_NAMES = { HEAD_TL: 0, HEAD_BL: 1, HEAD_TR: 2, HEAD_BR: 3 };
 export const NOODLE_SPRITE_TILES = [
-  headRight, blank,                    // S_HEAD_R (left: flipped in X)
-  transpose(headRight), blank,         // S_HEAD_D
-  flipY(transpose(headRight)), blank,  // S_HEAD_U
+  quarter16(head16, 0, 0), quarter16(head16, 0, 1),  // S_HEAD: its left column
+  quarter16(head16, 1, 0), quarter16(head16, 1, 1),  // ... and its right
   tailRight, blank,                    // S_TAIL_R
   transpose(tailRight), blank,         // S_TAIL_D
   flipY(transpose(tailRight)), blank,  // S_TAIL_U

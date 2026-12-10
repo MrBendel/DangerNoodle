@@ -141,23 +141,22 @@ static uint8_t sk_frames[SKELETON_FRAME_COUNT * 4], sk_anims[SKELETON_ANIM_COUNT
 uint8_t spike_clock;  // frames into SPIKE_PERIOD
 uint8_t bl_x[BLADE_MAX], bl_y[BLADE_MAX], bl_state[BLADE_MAX];
 uint8_t bl_dir[BLADE_MAX], bl_timer[BLADE_MAX];
+uint8_t head_face;  // the way the head looks: DIR_RIGHT or DIR_LEFT (the last it went)
 uint8_t cuts;  // times a hazard (or a beetle) has cut the body
 uint8_t hurt_timer;  // frames left flashing (safe from hits) after one
 static void hurt_end(void);
 
-// Sprites (8x16 mode): the head and the tail tip (the art in the top half), and
-// two per beetle (its left column, and the right: a flip).
+// Sprites (8x16 mode): the head (16x16: two), the tail tip (the art in the top
+// half), and two per enemy (its left column, and the right).
 #define SPR_HEAD 0
-#define SPR_TAIL 1
-#define SPR_ENEMY 2
-#define S_HEAD_R 0  // left: flipped in X
-#define S_HEAD_D 2
-#define S_HEAD_U 4  // not a flip: tile-art.mjs
-#define S_TAIL_R 6  // the tip whose body goes on to the right
-#define S_TAIL_D 8
-#define S_TAIL_U 10
-#define S_BEETLE 12  // its legs' other step at +2, cracked at +4
-#define S_BLADE 18
+#define SPR_TAIL 2
+#define SPR_ENEMY 3
+#define S_HEAD 0    // facing right: its left column, then (+2) its right; left flips
+#define S_TAIL_R 4  // the tip whose body goes on to the right
+#define S_TAIL_D 6
+#define S_TAIL_U 8
+#define S_BEETLE 10  // its legs' other step at +2, cracked at +4
+#define S_BLADE 16
 #define SPR_BLADE (SPR_ENEMY + 2 * ENEMY_MAX)
 #define SPR_BONE (SPR_BLADE + 2 * BLADE_MAX)
 // The skeleton's sprite tiles, after the noodle's (8x16 mode: an even tile).
@@ -309,12 +308,21 @@ static void place(uint8_t n, uint8_t px, uint8_t py) {
 // they move with this frame's scroll.
 static void noodle_draw(void) {
     uint8_t back = 8 - slide_px[slide_k];
-    face(SPR_HEAD, S_HEAD_R, SPR_PAL_NOODLE, noodle_dir);
+    // The head is drawn side on: going up or down, it keeps looking the way it
+    // last went across.
+    if (noodle_dir <= DIR_LEFT) head_face = noodle_dir;
+    uint8_t fl = head_face == DIR_LEFT;
+    set_sprite_tile(SPR_HEAD, S_HEAD + (fl << 1));
+    set_sprite_tile(SPR_HEAD + 1, S_HEAD + (!fl << 1));
+    set_sprite_prop(SPR_HEAD, SPR_PAL_NOODLE | (fl ? S_FLIPX : 0));
+    set_sprite_prop(SPR_HEAD + 1, SPR_PAL_NOODLE | (fl ? S_FLIPX : 0));
     // Round a bend, the head starts half out of it (at the old cell, facing the
     // new way, it would cover the bend and stick out past the body) and goes
-    // at half pace.
+    // at half pace. Its 16x16 box is centered on its 8x8 cell.
     uint8_t hb = head_turned ? back >> 1 : back;
-    place(SPR_HEAD, (head_x << 3) + head_bx * hb, (head_y << 3) + head_by * hb);
+    uint8_t hx = (head_x << 3) + head_bx * hb - 4, hy = (head_y << 3) + head_by * hb - 4;
+    place(SPR_HEAD, hx, hy);
+    place(SPR_HEAD + 1, hx + 8, hy);
     // The tip points along its slide; when it isn't sliding, along the body.
     uint8_t t = TAIL(), u = t + 1;
     face(SPR_TAIL, S_TAIL_R, SPR_PAL_TAIL, tail_bx || tail_by

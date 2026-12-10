@@ -28,6 +28,21 @@ const buttons = Object.fromEntries(Object.entries(glyphs).flatMap(([g, rows]) =>
 const ARCH = { sheet: sheet('Set 1.1.png'), x: 176, y: 72, pal: 'wall' };
 const at = (rows) => ({ x: ARCH.x, y: ARCH.y, rows });
 
+// The noodle's head: Pixel Plains' dino (Characters 24x24, "Special 3"), its
+// head down to the chin, from its first idle frame: the 16x16 box at (4, 5),
+// below the chin (y 17 on) left clear. Every pixel goes to the nearest of its
+// three colors (the red spines to the outline). Color 0 is see-through on a
+// sprite, so it's a color nothing matches.
+const DINO_COLORS = [[29, 34, 53], [79, 164, 184], [112, 198, 188]];
+const DINO = path.join('artwork/Asset Packs/Pixel Plains Premium Pack/Characters 24x24', 'Special 3 v1.png');
+const CLEAR = { x: 4, y: 17, rows: Array(4).fill('0'.repeat(16)) };
+const headQ = (qx, qy) => ({ sheet: DINO, x: 4 + qx * 8, y: 5 + qy * 8, pal: 'head', overlay: CLEAR });
+export const NOODLE_HEAD = {
+  sheet: DINO,
+  palettes: { head: [[255, 0, 255], ...DINO_COLORS] },
+  tiles: { HEAD_TL: headQ(0, 0), HEAD_BL: headQ(0, 1), HEAD_TR: headQ(1, 0), HEAD_BR: headQ(1, 1) },
+};
+
 // Food: the small blue gem in the items sheet (row 10, column 4).
 const GEM = { sheet: sheet('New Items [Update]/16x16 Items Black outline Pack v1.png'), x: 68, y: 164, pal: 'food' };
 
@@ -55,6 +70,8 @@ export const DUNGEON = {
     gem_rare: [[101, 115, 146], [26, 25, 50], [202, 82, 201], [253, 210, 237]],
     gem_slow: [[101, 115, 146], [26, 25, 50], [90, 197, 79], [211, 252, 126]],
     gem_shrink: [[101, 115, 146], [26, 25, 50], [255, 162, 20], [255, 235, 87]],
+    // The noodle (its body pieces and sprites): the dino's outline, teal and light teal.
+    noodle: [[101, 115, 146], ...DINO_COLORS],
   },
   // name: [cell x, cell y, palette] in the mock-up room, or { sheet, x, y (its
   // top-left pixel), palette, overlay }: an overlay draws our own marks over
