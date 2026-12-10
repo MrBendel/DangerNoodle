@@ -134,6 +134,8 @@ void palettes_title(void) BANKED;
 void palettes_play(void) BANKED;
 // The stones light up (on): the room is solved, its shutters open. Off: grey.
 void palettes_marks_lit(uint8_t on) BANKED;
+// The food's colors for its kind (GEM_*, src/game.h), in pal_base_bg.
+void palettes_food(uint8_t kind) BANKED;
 // Menus (game over): the title's colors.
 void palettes_menu(void) BANKED;
 

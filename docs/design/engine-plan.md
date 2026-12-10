@@ -129,6 +129,14 @@ engine. Proposals, not decisions: change freely.
     doors between them (dotted while shut), the room's name and the keys.
   - The HUD: score, keys, length (and what the room needs until it's solved);
     notes (the room's name, DOOR OPEN, GOT A KEY, LOCKED) for 2 s.
+- **Gems (2026-12-09):** the food is a blue gem (the pack's; the placeholder is
+  an apple) that spins every 2 s. Every fifth one in a room is special, picked by
+  the hardware divider so the rooms' random sequence doesn't change, and lasts
+  6 s (blinking for the last 2) before it turns blue: purple is worth 2 more
+  segments and 4 more points; green slows the enemies, blades, spikes and bones
+  to half speed for 5 s (not the noodle); gold takes 3 segments off the tail
+  instead of adding one (never below 3 long; it isn't a hit). One food at a
+  time, so a special just recolors the food palette.
 - **Hazards (2026-11-14):** a hit (spikes, a blade, a beetle's bite) knocks one
   piece off the tail, wherever it lands, even on the head. The noodle flashes
   (white, red, its own colors: its palettes written straight to the screen's) and

@@ -49,8 +49,12 @@ export const DUNGEON = {
     mark: [[101, 115, 146], [199, 207, 221], [146, 161, 185], [26, 25, 50]],
     // Spikes: steel, the dark of the slot, and red for the slot about to fire.
     spike: [[101, 115, 146], [199, 207, 221], [24, 20, 37], [232, 48, 32]],
-    // Food, a blue gem: outline, blue, shine.
+    // Food, a blue gem: outline, blue, shine. The special gems are the same
+    // tile in other colors (src/palettes.c): their palettes, from the pack's gems.
     food: [[101, 115, 146], [26, 25, 50], [0, 190, 240], [200, 255, 255]],
+    gem_rare: [[101, 115, 146], [26, 25, 50], [202, 82, 201], [253, 210, 237]],
+    gem_slow: [[101, 115, 146], [26, 25, 50], [90, 197, 79], [211, 252, 126]],
+    gem_shrink: [[101, 115, 146], [26, 25, 50], [255, 162, 20], [255, 235, 87]],
   },
   // name: [cell x, cell y, palette] in the mock-up room, or { sheet, x, y (its
   // top-left pixel), palette, overlay }: an overlay draws our own marks over

@@ -46,6 +46,17 @@
 #define START_DELAY 16  // frames a move at first: a slow, steady beat
 #define MIN_DELAY 8
 #define FOOD_PER_SPEEDUP 4
+// Special gems (src/game.h).
+#define GEM_EVERY 5
+#define GEM_FRAMES 360    // 6 s, then it's an ordinary gem
+#define GEM_BLINK 120     // ... blinking for the last 2
+#define GEM_RARE_GROW 2
+#define GEM_RARE_SCORE 4
+#define GEM_SHRINK_CUT 3  // (never below 3 long)
+#define SLOW_FRAMES 300
+// The special picked by the hardware's divider (the moment it's placed), so
+// the random number sequence the rooms run on stays as it was.
+static const uint8_t gem_pick[4] = {GEM_RARE, GEM_SLOW, GEM_SHRINK, GEM_SLOW};
 #define DEATH_FRAMES 60  // the crash shows this long before the room starts again
 #define EXIT_FRAMES 10   // the head slides into the doorway, then the next room
 #define SLIDE_SPEED 4    // px a frame the next room slides in (a screen: 40 frames)
@@ -81,6 +92,8 @@ uint16_t score, best_score;
 uint8_t noodle_len, noodle_dir, noodle_prev_dir;
 uint8_t head_x, head_y;
 uint8_t food_x, food_y;
+uint8_t food_kind, gem_count, slow_timer;
+uint16_t gem_timer;
 uint8_t step_delay, step_timer;
 uint8_t paused;
 uint8_t dead_timer;
@@ -439,6 +452,34 @@ static void note(const char *s) {
     hud_draw();
 }
 
+// The food becomes a kind of gem (GEM_*): its colors, and its clock if it's
+// special. live: on screen now too (not waiting for a fade).
+extern uint16_t pal_bg[PAL_COUNT * 4];
+extern volatile uint8_t pal_dirty;
+static void food_set(uint8_t kind, uint8_t live) {
+    food_kind = kind;
+    gem_timer = kind ? GEM_FRAMES : 0;
+    palettes_food(kind);
+    if (live) {
+        memcpy(&pal_bg[PLAY_PAL_FOOD << 2], &pal_base_bg[PLAY_PAL_FOOD << 2], 8);
+        pal_dirty = 1;
+    }
+}
+// Every frame: a special gem's clock. It blinks (its colors all floor, then
+// its own) before it turns blue.
+static void gem_update(void) {
+    if (!gem_timer) return;
+    if (!--gem_timer) {
+        food_set(GEM_BLUE, 1);
+        return;
+    }
+    if (gem_timer > GEM_BLINK || (gem_timer & 7)) return;
+    uint8_t p = PLAY_PAL_FOOD << 2;
+    uint16_t c = gem_timer & 8 ? pal_base_bg[p] : 0;
+    for (uint8_t i = 1; i < 4; i++) pal_bg[p + i] = c ? c : pal_base_bg[p + i];
+    pal_dirty = 1;
+}
+
 // Food on a free cell (not the body, a switch, a beetle or the key): a few
 // random tries, then the first free cell. None in a room that has no food.
 // later: leave its tile to the room's drawing (room_cell) instead of queueing it.
@@ -459,6 +500,14 @@ found:
     food_x = x;
     food_y = y;
     if (!later) put(x, y, T_FOOD, PLAY_PAL_FOOD);
+    // A room's first is blue; after that, every GEM_EVERY-th is special.
+    uint8_t kind = GEM_BLUE;
+    if (later) gem_count = 0;
+    else if (++gem_count == GEM_EVERY) {
+        gem_count = 0;
+        kind = gem_pick[DIV_REG & 3];
+    }
+    food_set(kind, !later);
 }
 
 // Spike run i's k-th open cell, beside its plate: in sp_x, sp_y.
@@ -519,6 +568,7 @@ static void room_begin(void) {
         bl_dir[i] = bl_go[i];
     }
     hurt_end();
+    slow_timer = 0;
     if (!sw_count && !en_count) done = room_done[room_id] = 1;  // nothing to solve
     door_open = done;
     room_seen[room_id] = 1;
@@ -981,6 +1031,29 @@ static void step(void) {
         // Food is worth room_food segments: one grew already this move.
         grow_pending += room_food - (ate == 2 ? 1 : 0);
         score++;
+        switch (food_kind) {
+            case GEM_RARE:
+                grow_pending += GEM_RARE_GROW;
+                score += GEM_RARE_SCORE;
+                note("RARE GEM");
+                break;
+            case GEM_SLOW:
+                slow_timer = SLOW_FRAMES;
+                note("TIME SLOWS");
+                break;
+            case GEM_SHRINK: {
+                // Off the tail (not a hit: no flash, and it isn't counted).
+                grow_pending = 0;
+                uint8_t n = noodle_len > 3 + GEM_SHRINK_CUT ? GEM_SHRINK_CUT : noodle_len - 3;
+                if ((int8_t)n > 0) {
+                    uint8_t c = cuts;
+                    cut(TAIL() + n - 1);
+                    cuts = c;
+                }
+                note("SHRUNK");
+                break;
+            }
+        }
         if (score > best_score) best_score = score;
         if (++food_eaten == FOOD_PER_SPEEDUP) {
             food_eaten = 0;
@@ -1488,11 +1561,17 @@ void play_update(void) BANKED {
         if (dead_timer || exit_timer) return;
     }
     uint8_t all = door_open || switches_update();
-    uint8_t left = enemies_update();
-    spikes_update();
-    blades_update();
-    if (!dead_timer) bones_update();
+    // The enemies and hazards (half speed after a green gem: every other frame).
+    static uint8_t left;
+    if (slow_timer) slow_timer--;
+    if (!(slow_timer & 1)) {
+        left = enemies_update();
+        spikes_update();
+        blades_update();
+        if (!dead_timer) bones_update();
+    }
     food_spin();
+    gem_update();
     if (dead_timer) return;
     hurt_update();
     if (!door_open && all && !left) unlock();

@@ -149,6 +149,17 @@ extern uint8_t noodle_dir;   // DIR_*: the way the head last moved
 extern uint8_t noodle_prev_dir;  // DIR_*: the way it went before its last turn
 extern uint8_t head_x, head_y;  // in cells
 extern uint8_t food_x, food_y;
+// What the food is. Every GEM_EVERY-th food (not a room's first) is a special
+// gem, for GEM_FRAMES (blinking at the end) before it turns blue:
+//   GEM_RARE (purple)  worth GEM_RARE_GROW more segments and GEM_RARE_SCORE more points
+//   GEM_SLOW (green)   everything but the noodle runs at half speed for SLOW_FRAMES
+//   GEM_SHRINK (gold)  takes GEM_SHRINK_CUT segments off the tail instead of adding one
+#define GEM_BLUE 0
+#define GEM_RARE 1
+#define GEM_SLOW 2
+#define GEM_SHRINK 3
+extern uint8_t food_kind, gem_count, slow_timer;
+extern uint16_t gem_timer;
 extern uint8_t step_delay;   // frames between moves (fewer as it eats)
 extern uint8_t paused;
 extern uint8_t dead_timer;   // counts up once the noodle has crashed (0: alive)

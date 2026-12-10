@@ -4,8 +4,8 @@
   "paused": "4a30a200",
   "game-over": "2b47ec5d",
   "play-big-room": "9a71e993",
-  "play-corners": "e152d0ce",
-  "play-shape-made": "44d1ec45",
+  "play-corners": "16672a4d",
+  "play-shape-made": "cd906b42",
   "play-next-room": "9aa10f88",
   "title-room-pick": "dbe6a699",
   "room-beetle-cracked": "f8ed1c57",
@@ -19,5 +19,6 @@
   "room-patrol": "afb7de14",
   "room-beetle-loose-coil": "21638731",
   "room-bone": "1fa96a33",
-  "room-skeleton-pile": "4123a0a7"
+  "room-skeleton-pile": "4123a0a7",
+  "play-gem-special": "6cc5a891"
 }

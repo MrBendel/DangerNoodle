@@ -148,6 +148,45 @@ function grow(emu, n) {
   return emu;
 }
 
+// Special gems (src/game.h, GEM_*): the food's kind poked before it's eaten.
+const GEM_RARE = 1, GEM_SLOW = 2, GEM_SHRINK = 3;
+/** Put a gem of this kind right in front of the head, and eat it. */
+const eatGem = (emu, kind) => {
+  emu.write8(emu.symbols.addr('food_kind'), kind);
+  return grow(emu, 1);
+};
+
+test('every fifth gem is a special one; it blinks, then turns blue', () => {
+  const emu = grow(startGame(), 4);
+  assert.equal(emu.v('food_kind'), 0, 'four blue ones');
+  grow(emu, 1);
+  assert.notEqual(emu.v('food_kind'), 0, 'the fifth is special');
+  emu.idle(2);
+  matchGolden(emu, 'play-gem-special');
+  emu.until((e) => e.v('food_kind') === 0, 400, 'it turning blue');
+  assert.equal(emu.v('gem_timer', 'u16'), 0);
+});
+
+test('a purple gem is worth more segments and points', () => {
+  const emu = eatGem(startGame(), GEM_RARE);
+  assert.equal(emu.v('score', 'u16'), 5);
+  assert.equal(emu.v('noodle_len') + emu.v('grow_pending'), 3 + emu.v('room_food') + 2);
+});
+
+test('a gold gem takes segments off the tail', () => {
+  const emu = eatGem(startGame(), GEM_RARE);
+  emu.tap('DOWN');
+  while (emu.v('grow_pending')) moves(emu);
+  const len = emu.v('noodle_len');
+  emu.write8(emu.symbols.addr('food_kind'), GEM_SHRINK);
+  emu.write8(emu.symbols.addr('food_x'), emu.v('head_x'));
+  emu.write8(emu.symbols.addr('food_y'), emu.v('head_y') + 1);  // below: it's heading down
+  moves(emu);
+  assert.equal(emu.v('noodle_len'), len - 2, 'one grown, three off');
+  assert.equal(emu.v('cuts'), 0, 'not a hit');
+  assert.equal(emu.v('dead_timer'), 0);
+});
+
 /** Tap a turn, then make n moves. */
 const turn = (emu, dir, n = 1) => moves(emu.tap(dir), n);
 
@@ -484,6 +523,16 @@ test('a coiled skeleton falls apart, and the pile can be eaten', () => {
   turn(emu, 'LEFT', 2);  // (4, 2), then into the pile
   assert.equal(emu.v('en_state'), 0, 'eaten');
   doorOpens(emu);
+});
+
+test('a green gem slows the enemies to half speed', () => {
+  const emu = pin(room(ROOMS.COIL));
+  emu.tap('RIGHT');
+  eatGem(pin(emu), GEM_SLOW);
+  assert.ok(emu.v('slow_timer') > 0);
+  const t0 = emu.v('en_timer');
+  emu.idle(20);
+  assert.ok(Math.abs(t0 - emu.v('en_timer') - 10) <= 1, `its clock ran ${t0 - emu.v('en_timer')} in 20 frames`);
 });
 
 test('the beetle bites a segment off when you are next to it', () => {

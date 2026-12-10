@@ -40,11 +40,17 @@ static const uint16_t board[4] = {GRASS, C(112, 168, 72), C(72, 112, 48), C(24, 
 static const uint16_t walls[4] = {GRASS, C(184, 112, 72), C(128, 72, 48), C(48, 28, 24)};
 #endif
 static const uint16_t noodle[4] = {GRASS, C(40, 32, 16), C(232, 184, 48), C(252, 244, 208)};
-// Food: a red apple, or with the packs a blue gem.
+// Food: a red apple, or with the packs a blue gem; the special gems
+// (GEM_*: src/game.h) are purple, green and gold.
 #ifdef ART_PACK
-static const uint16_t food[4] = {ART_FOOD_PAL};
+static const uint16_t food[4 * 4] = {ART_FOOD_PAL, ART_GEM_RARE_PAL, ART_GEM_SLOW_PAL, ART_GEM_SHRINK_PAL};
 #else
-static const uint16_t food[4] = {GRASS, C(72, 16, 24), C(216, 48, 48), C(255, 208, 200)};
+static const uint16_t food[4 * 4] = {
+    GRASS, C(72, 16, 24), C(216, 48, 48), C(255, 208, 200),
+    GRASS, C(56, 16, 64), C(184, 72, 200), C(248, 208, 248),
+    GRASS, C(16, 56, 24), C(72, 176, 64), C(208, 248, 160),
+    GRASS, C(80, 48, 8), C(240, 160, 24), C(255, 236, 120),
+};
 #endif
 // The stones: grey, and gold once the shape is made.
 #ifdef ART_PACK
@@ -78,7 +84,7 @@ void palettes_play(void) BANKED {
     set_bg(PLAY_PAL_BOARD, board);
     set_bg(PLAY_PAL_WALL, walls);
     set_bg(PLAY_PAL_NOODLE, noodle);
-    set_bg(PLAY_PAL_FOOD, food);
+    set_bg(PLAY_PAL_FOOD, food);  // a blue gem
     set_bg(PLAY_PAL_SPIKE, spikes);
     memcpy(&pal_base_obj[SPR_PAL_STEEL << 2], steel, 8);
     set_bg(PLAY_PAL_MARK, marks);
@@ -91,6 +97,10 @@ void palettes_play(void) BANKED {
     memcpy(&pal_base_obj[SPR_PAL_NOODLE << 2], noodle, 8);
     memcpy(&pal_base_obj[SPR_PAL_TAIL << 2], noodle, 6);
     pal_base_obj[(SPR_PAL_TAIL << 2) + 3] = GRASS;
+}
+
+void palettes_food(uint8_t kind) BANKED {
+    set_bg(PLAY_PAL_FOOD, &food[kind << 2]);
 }
 
 void palettes_marks_lit(uint8_t on) BANKED {
