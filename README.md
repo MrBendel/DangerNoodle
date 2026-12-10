@@ -100,7 +100,8 @@ nothing on the Color.
   with the placeholder art. Credit SnowHex in the game's credits (Pixel Plains asks
   for it).
 - `tools/pack-art.mjs`: which pack tiles the game uses (Dungeon Gathering's walls
-  and floor, doors in the back wall, buttons and spikes so far): their places in the sheets and the 4-color palettes they're
+  and floor, doors in the back wall, buttons, spikes and the blue gem for food; DG
+  Monsters' skeleton): their places in the sheets and the 4-color palettes they're
   reduced to, never pixels. With the packs, the build cuts them into `build/gen/`
   and defines `ART_PACK` (`build/gen/art.h`), and `src/room.c` draws the finer walls
   and the floor's border; without them it's the placeholders. Screens with the pack
@@ -110,3 +111,6 @@ nothing on the Color.
 - `tools/tile-art.mjs`: placeholder art as ASCII: the noodle and food (8×8: the noodle
   moves on an 8×8 grid), 8 px walls, and 16×16 floor blocks (the Zelda-style grid that
   enemies use too).
+- The food spins every 2 s: `squash` (`tools/tile-art.mjs`) narrows it to 6, 4 and
+  3 px for the frames (the gem's too, at build time), and `src/play.c` copies them
+  over `T_FOOD`'s pixels, so every food cell turns at once.

@@ -9,7 +9,7 @@
 // draws rooms the placeholder way (src/room.c, ART_PACK).
 import fs from 'node:fs';
 import path from 'node:path';
-import { glyphs } from './tile-art.mjs';
+import { glyphs, SPIN_WIDTHS } from './tile-art.mjs';
 
 const DUNGEON_GATHERING = 'artwork/Asset Packs/Dungeon Gathering Full Ver. 1.1';
 const sheet = (f) => path.join(DUNGEON_GATHERING, f);
@@ -27,6 +27,9 @@ const buttons = Object.fromEntries(Object.entries(glyphs).flatMap(([g, rows]) =>
 // is flipped), open; barred when shut; a slab with a keyhole when locked.
 const ARCH = { sheet: sheet('Set 1.1.png'), x: 176, y: 72, pal: 'wall' };
 const at = (rows) => ({ x: ARCH.x, y: ARCH.y, rows });
+
+// Food: the small blue gem in the items sheet (row 10, column 4).
+const GEM = { sheet: sheet('New Items [Update]/16x16 Items Black outline Pack v1.png'), x: 68, y: 164, pal: 'food' };
 
 // The dungeon: walls and floor, taken from the third mock-up room in Dungeon
 // Gathering's "All tiles v2" sheet. Cells are 8x8, counted from the room's
@@ -82,8 +85,9 @@ export const DUNGEON = {
     PLATE_WARN: { sheet: sheet('Set 3.0.png'), x: 0, y: 0, pal: 'spike', overlay: { x: 1, y: 5, rows: ['333333', '333333'] } },
     SPIKE_D: { sheet: sheet('Set 3.0.png'), x: 48, y: 0, pal: 'spike' },
     SPIKE_R: { sheet: sheet('Set 3.0.png'), x: 48, y: 0, pal: 'spike' },
-    // Food: the small blue gem in the items sheet (row 10, column 4).
-    FOOD: { sheet: sheet('New Items [Update]/16x16 Items Black outline Pack v1.png'), x: 68, y: 164, pal: 'food' },
+    FOOD: GEM,
+    // ... spinning: squashed (tools/tile-art.mjs, squash).
+    ...Object.fromEntries(SPIN_WIDTHS.map((w, i) => [`FOOD_SPIN_${i + 1}`, { ...GEM, squash: w }])),
     DOOR_OPEN: ARCH,
     DOOR_SHUT: { ...ARCH, overlay: at(['........', '........', '...1..1.', '...1..1.', '...1..1.', '...1..1.', '...1..1.', '........']) },
     DOOR_LOCK: { ...ARCH, overlay: at(['..222222', '..222222', '..222200', '..222200', '..222220', '..222220', '..222222', '........']) },

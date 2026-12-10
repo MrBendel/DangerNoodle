@@ -1397,6 +1397,19 @@ static void blades_update(void) {
     }
 }
 
+// The food spins (every food cell shows T_FOOD, so all of it at once): still for
+// about 2 s, then 7 steps of 4 frames, narrowing to its edge and back, each a copy
+// of a board tile's pixels (build/gen/board.h) over T_FOOD's.
+#define SPIN_STEP 4
+static const uint8_t spin_tiles[7] = {
+    T_FOOD - SCENE_TILES, BOARD_FOOD_SPIN_1, BOARD_FOOD_SPIN_2, BOARD_FOOD_SPIN_3,
+    BOARD_FOOD_SPIN_2, BOARD_FOOD_SPIN_1, T_FOOD - SCENE_TILES};
+static void food_spin(void) {
+    uint8_t t = (uint8_t)frame_count & 127;
+    if (t & (SPIN_STEP - 1) || t >= 7 * SPIN_STEP) return;
+    gfx_vram_copy((uint8_t *)(0x9000 + T_FOOD * 16), board_tiles + (spin_tiles[t >> 2] << 4), 16, BANK(board));
+}
+
 // Every frame: the bones in flight go on until they leave the floor or hit the
 // body (a piece comes off: hurt). Their middle 8x8 is what hits.
 static void bones_update(void) {
@@ -1479,6 +1492,7 @@ void play_update(void) BANKED {
     spikes_update();
     blades_update();
     if (!dead_timer) bones_update();
+    food_spin();
     if (dead_timer) return;
     hurt_update();
     if (!door_open && all && !left) unlock();

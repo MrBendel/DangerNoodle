@@ -31,7 +31,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { BOARD_TILES, BOARD_NAMES, BOARD_DEFINES, NOODLE_SPRITE_TILES, SKELETON_ANIMS, asciiTile } from './tile-art.mjs';
+import { BOARD_TILES, BOARD_NAMES, BOARD_DEFINES, NOODLE_SPRITE_TILES, SKELETON_ANIMS, asciiTile, squash } from './tile-art.mjs';
 import { DUNGEON, SKELETON, packArtOn } from './pack-art.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -169,9 +169,9 @@ function packTiles(a) {
     const img = load(t0.sheet);
     const pal = a.pack.palettes[t0.pal];
     if (!pal) throw new Error(`tools/pack-art.mjs: ${name}: no palette ${t0.pal}`);
-    const t = [];
+    let rows = [];
     for (let y = 0; y < 8; y++) {
-      let lo = 0, hi = 0;
+      let row = '';
       for (let x = 0; x < 8; x++) {
         const sx = t0.x + x, sy = t0.y + y;
         const i = (sy * img.width + sx) * 4;
@@ -185,6 +185,16 @@ function packTiles(a) {
         const o = t0.overlay;
         const c = o && o.rows[sy - o.y]?.[sx - o.x];
         if (c && c !== '.') best = Number(c);
+        row += best ? String(best) : '.';
+      }
+      rows.push(row);
+    }
+    if (t0.squash) rows = squash(rows, t0.squash);
+    const t = [];
+    for (const row of rows) {
+      let lo = 0, hi = 0;
+      for (let x = 0; x < 8; x++) {
+        const best = row[x] === '.' ? 0 : Number(row[x]);
         lo |= (best & 1) << (7 - x);
         hi |= (best >> 1) << (7 - x);
       }

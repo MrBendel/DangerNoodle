@@ -161,6 +161,29 @@ const food = [
   '..1111..',
 ];
 
+/**
+ * A tile squashed to w px wide (centered), for a spin: each column sampled from
+ * the full width, then any row whose outline (color 1) was at an edge gets it
+ * back at both its new edges. Rows: strings of '.' and digits.
+ */
+export function squash(rows, w) {
+  const x0 = (8 - w) >> 1;
+  return rows.map((r) => {
+    const out = Array(8).fill('.');
+    for (let x = 0; x < w; x++) out[x0 + x] = r[Math.floor(((x + 0.5) * 8) / w)];
+    const first = r.search(/[^.]/), last = 7 - [...r].reverse().join('').search(/[^.]/);
+    const a = out.findIndex((c) => c !== '.'), b = out.findLastIndex((c) => c !== '.');
+    if (first >= 0 && a >= 0) {
+      if (r[first] === '1') out[a] = '1';
+      if (r[last] === '1') out[b] = '1';
+    }
+    return out.join('');
+  });
+}
+// The food's spin (src/play.c swaps T_FOOD's pixels for these): 6, 4, then 3 px
+// wide (edge on: outline, color, outline).
+export const SPIN_WIDTHS = [6, 4, 3];
+
 // A stone set in the floor: a room's shape is drawn in them, for the noodle to
 // cover (1 face, 2 rune, 3 rim). Its own palette: src/play.c lights it up.
 const mark = [
@@ -362,6 +385,10 @@ export const BOARD_TILES = [
 ];
 const PACK_FIRST = BOARD_TILES.length;
 BOARD_TILES.push(...Object.values(PACK_ONLY));
+// The food spinning (both arts; the pack's squash its own gem: tools/pack-art.mjs).
+const SPIN_FIRST = BOARD_TILES.length;
+BOARD_TILES.push(...SPIN_WIDTHS.map((w) => squash(food, w)));
+const SPIN_NAMES = SPIN_WIDTHS.map((_, i) => `FOOD_SPIN_${i + 1}`);
 
 // Board tiles by name, for the pack art to replace (tools/pack-art.mjs). The
 // pack-only ones are also #defined in build/gen/board.h as BOARD_<name>.
@@ -374,8 +401,9 @@ export const BOARD_NAMES = {
   ...Object.fromEntries(Object.keys(glyphs).flatMap((g, i) => ['TL', 'TR', 'BL', 'BR'].map((q, k) => [`BUTTON_${g.toUpperCase()}_${q}`, BUTTON_FIRST + i * 4 + k]))),
   PLATE: PLATE_AT, PLATE_WARN: PLATE_AT + 1, SPIKE_D: PLATE_AT + 2, SPIKE_R: PLATE_AT + 3,
   ...Object.fromEntries(Object.keys(PACK_ONLY).map((k, i) => [k, PACK_FIRST + i])),
+  ...Object.fromEntries(SPIN_NAMES.map((k, i) => [k, SPIN_FIRST + i])),
 };
-export const BOARD_DEFINES = Object.keys(PACK_ONLY);
+export const BOARD_DEFINES = [...Object.keys(PACK_ONLY), ...SPIN_NAMES];
 
 // The noodle's moving ends as sprites (src/play.c slides them between cells):
 // 8x16 sprite mode, so each 8x8 picture is the top of a pair with a blank bottom.
