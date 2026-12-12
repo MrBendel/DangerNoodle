@@ -146,6 +146,22 @@ test('eating scores, and the tail grows when the lump gets down to it', () => {
   assert.equal(emu.v('noodle_len'), 4);
 });
 
+test('chasing its own tail while it grows: the growth waits, the head goes on', () => {
+  const emu = grow(startGame(), 1);
+  digest(emu);  // 4 long, heading right
+  turn(emu, 'DOWN');
+  turn(emu, 'LEFT');  // a square: the tail is just above the head
+  emu.write8(emu.symbols.addr('grow_pending'), 1);
+  const at = [emu.v('head_x'), emu.v('head_y')];
+  turn(emu, 'UP');
+  assert.deepEqual([emu.v('head_x'), emu.v('head_y')], [at[0], at[1] - 1], 'into where the tail was');
+  assert.equal(emu.v('noodle_parked'), 0);
+  assert.equal(emu.v('noodle_len'), 4);
+  assert.equal(emu.v('grow_pending'), 1, 'still to grow');
+  moves(emu);
+  assert.equal(emu.v('noodle_len'), 5);
+});
+
 test('screen: a lump going down a long body', () => {
   const emu = grow(startGame(), 6);
   digest(emu);
@@ -274,14 +290,17 @@ test('running into its own body parks it until a turn leads out', () => {
 });
 
 test('parked with no way out is a crash, and the room starts again', () => {
-  const emu = grow(startGame(), 6);  // 9 long, heading right
+  const emu = startGame();
+  emu.write8(emu.symbols.addr('grow_pending'), 6);  // not by eating: a gem's kind varies
+  digest(emu);
+  assert.equal(emu.v('noodle_len'), 9, '9 long, heading right');
   const start = [emu.v('head_x'), emu.v('head_y')];
   // Coil into a pocket walled by its own body: down 2, left 2, up 1, right 1.
   turn(emu, 'DOWN', 2);
   turn(emu, 'LEFT', 2);
   turn(emu, 'UP');
   emu.tap('RIGHT');
-  emu.until((e) => e.v('dead_timer'), 30, 'the crash');
+  emu.until((e) => e.v('dead_timer'), 60, 'the crash');  // in, then nowhere to go
   emu.until((e) => !e.v('dead_timer'), 200, 'the room again');
   settle(emu, PLAY, 'play again');
   assert.equal(emu.v('noodle_len'), 3, 'at the length it came in with');

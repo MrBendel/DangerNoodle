@@ -1036,6 +1036,9 @@ static void step(void) {
     // Unless it grows, the tail moves on this step: its cell is free to enter.
     uint8_t grows = grow_pending && noodle_len < NOODLE_MAX;
     uint8_t tail = TAIL();
+    // Into its own tail's cell, growing: the growth waits a move, so the tail
+    // gets out of the way (a growing tail would block it for good).
+    if (x == body_x[tail] && y == body_y[tail]) grows = 0;
     if (!grows) occupied[CELL(body_x[tail], body_y[tail])] &= ~OCC_BODY;
     if (hazard || (!door && (!OPEN(x, y) || (occupied[CELL(x, y)] & OCC_BODY) || (e && en_state[e - 1] != EN_CRACKED)))) {
         if (!grows) occupied[CELL(body_x[tail], body_y[tail])] |= OCC_BODY;
