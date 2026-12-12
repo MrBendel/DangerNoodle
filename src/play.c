@@ -13,7 +13,7 @@
 // noodle flashes and the screen wiggles, and for HURT_FRAMES nothing can hit
 // it again.
 //
-// Each room is a puzzle: switches the body presses, beetles to coil and eat.
+// Each room is a puzzle: switches the body presses, beetles to bite and eat.
 // When every switch is down at once and every beetle eaten, the room is solved
 // for good and its shutters open (and its key, if it has one, appears). A key
 // opens a locked door. Through a door, the next room slides in (a bigger room
@@ -68,7 +68,9 @@ static const uint8_t gem_pick[4] = {GEM_RARE, GEM_SLOW, GEM_SHRINK, GEM_SLOW};
 #define BITE_WARN 40      // it turns red this long before biting, and stands still
 #define CRACK_FRAMES 240  // cracked this long before its shell hardens again
 #define CRACK_WARN 90     // it flashes when its time is nearly up
-#define COIL_MAX 24       // coiled: the floor it can reach is this or less (a loose coil, or against a wall)
+#define CHOMP_COOL 24     // frames from one bite (A) to the next
+#define CHOMP_LUNGE 8     // the head snaps forward for this many of them
+#define CHOMP_REACH 2     // cells ahead of the head a bite reaches
 // Skeletons.
 #define THROW_EVERY 120   // frames from one throw to the next it can make
 #define THROW_WIND 24     // frames it winds up (flashing) before the bone goes
@@ -124,7 +126,6 @@ uint8_t sw_next;           // the next button in turn (SW_ORDER)
 uint8_t en_state[ENEMY_MAX];
 uint8_t en_timer[ENEMY_MAX];  // to its next step; cracked: to hardening
 uint8_t en_bite[ENEMY_MAX];   // to its next bite
-uint8_t en_coiled[ENEMY_MAX]; // coiled at the last check (a crack is a new coil)
 uint8_t en_held[ENEMY_MAX];   // the body is touching it: it freezes, trembling
 uint8_t en_k[ENEMY_MAX];      // frames since its step (the slide)
 int8_t en_bx[ENEMY_MAX], en_by[ENEMY_MAX];  // where it stepped from (-1, 0, 1)
@@ -176,6 +177,7 @@ static const uint8_t slide_px[START_DELAY + 1] = {0, 1, 2, 4, 6, 7, 8, 8, 8, 8, 
 int8_t head_bx, head_by, tail_bx, tail_by;
 uint8_t move_dir;  // the way the head went on its last move
 uint8_t head_turned;  // that move was a turn (the head rounds the bend)
+uint8_t chomp_timer;  // to the next bite (A): see chomp()
 
 // The body, a ring of cells: the head at body_i, the tail noodle_len - 1 behind.
 // uint8_t indices wrap at 256 on their own.
@@ -361,6 +363,16 @@ static void noodle_draw(void) {
     // at half pace. Its 16x16 box is centered on its 8x8 cell.
     uint8_t hb = head_turned ? back >> 1 : back;
     uint8_t hx = (head_x << 3) + head_bx * hb - 4, hy = (head_y << 3) + head_by * hb - 4;
+    // A bite: out 4 px and back.
+    if (chomp_timer > CHOMP_COOL - CHOMP_LUNGE) {
+        uint8_t t = CHOMP_COOL - chomp_timer, l = t < 4 ? t + 1 : CHOMP_LUNGE - t;
+        switch (noodle_dir) {
+            case DIR_RIGHT: hx += l; break;
+            case DIR_LEFT: hx -= l; break;
+            case DIR_UP: hy -= l; break;
+            default: hy += l; break;
+        }
+    }
     place(SPR_HEAD, hx, hy);
     place(SPR_HEAD + 1, hx + 8, hy);
     // The tip points along its slide; when it isn't sliding, along the body.
@@ -610,7 +622,7 @@ static void room_begin(void) {
         en_state[i] = !done && i < en_count ? EN_ARMORED : EN_NONE;
         en_timer[i] = ENEMY_BEAT;
         en_bite[i] = BITE_EVERY;
-        en_coiled[i] = en_held[i] = en_k[i] = en_step[i] = 0;
+        en_held[i] = en_k[i] = en_step[i] = 0;
         en_bx[i] = en_by[i] = 0;
         en_face[i] = DIR_DOWN;
         en_throw[i] = bn_on[i] = 0;
@@ -637,7 +649,7 @@ static void room_begin(void) {
         bl_dir[i] = bl_go[i];
     }
     hurt_end();
-    slow_timer = 0;
+    slow_timer = chomp_timer = 0;
     memset(gl_n, 0, sizeof(gl_n));
     if (!sw_count && !en_count) done = room_done[room_id] = 1;  // nothing to solve
     door_open = done;
@@ -925,59 +937,34 @@ static uint8_t body_hit(uint8_t run) {
     return 0;
 }
 
-// A beetle coiled: cut off from the rest of the room, the floor it can reach
-// (4-way, past no body or wall) no more than COIL_MAX cells. A loose loop
-// counts, and so does half a loop against a wall or in a corner. The fill
-// stops as soon as it passes COIL_MAX. `seen` marks cells with this fill's
-// number, so it's cleared only when the number wraps.
-static uint16_t fill_c[COIL_MAX];
-static uint8_t seen[ROOM_TH_MAX << 5], seen_gen;
-static uint8_t coiled(uint8_t i) {
-    uint8_t g = ++seen_gen;
-    if (!g) {
-        memset(seen, 0, sizeof(seen));
-        g = seen_gen = 1;
-    }
-    uint16_t c = CELL(en_cx[i], en_cy[i]);
-    fill_c[0] = c;
-    fill_c[1] = c + 1;
-    fill_c[2] = c + 32;
-    fill_c[3] = c + 33;
-    seen[c] = seen[c + 1] = seen[c + 32] = seen[c + 33] = g;
-    uint8_t n = 4;
-    for (uint8_t j = 0; j < n; j++) {
-        c = fill_c[j];
-        uint8_t x = (uint8_t)c & 31, y = (uint8_t)(c >> 5);
-        for (uint8_t d = 0; d < 4; d++) {
-            uint16_t e;
-            switch (d) {
-                case DIR_RIGHT: if (x == room_x1) continue; e = c + 1; break;
-                case DIR_LEFT: if (x == ROOM_X0) continue; e = c - 1; break;
-                case DIR_UP: if (y == ROOM_Y0) continue; e = c - 32; break;
-                default: if (y == room_y1) continue; e = c + 32; break;
-            }
-            if (seen[e] == g || (occupied[e] & OCC_BODY)) continue;
-            if (n == COIL_MAX) return 0;
-            seen[e] = g;
-            fill_c[n++] = e;
+// The bite (A): the head snaps at what's just ahead. An armored enemy cracks
+// (a skeleton falls apart); a cracked one is swallowed. chomp_timer counts down
+// from CHOMP_COOL.
+static void eat_enemy(uint8_t i);
+static void chomp(void) {
+    if (chomp_timer) return;
+    chomp_timer = CHOMP_COOL;
+    uint8_t x = head_x, y = head_y;
+    for (uint8_t n = 0; n < CHOMP_REACH; n++) {
+        switch (noodle_dir) {
+            case DIR_RIGHT: x++; break;
+            case DIR_LEFT: x--; break;
+            case DIR_UP: y--; break;
+            default: y++; break;
         }
-    }
-    return 1;
-}
-
-// After a move: a beetle newly coiled cracks.
-static void check_coils(void) {
-    for (uint8_t i = 0; i < ENEMY_MAX; i++) {
-        if (!en_state[i]) continue;
-        // Far from the head, a coil can't have just closed: skip the fill.
-        uint8_t c = (uint8_t)(head_x - en_cx[i] + 12) < 26 && (uint8_t)(head_y - en_cy[i] + 12) < 26 && coiled(i);
-        if (c && !en_coiled[i] && en_state[i] == EN_ARMORED) {
-            en_state[i] = EN_CRACKED;
-            en_timer[i] = CRACK_FRAMES;
+        uint8_t e = enemy_at(x, y);
+        if (!e) continue;
+        e--;
+        if (en_state[e] == EN_CRACKED) {
+            eat_enemy(e);
+        } else {
+            en_state[e] = EN_CRACKED;
+            en_timer[e] = CRACK_FRAMES;
             sfx_play(SFX_CRACK);
         }
-        en_coiled[i] = c;
+        return;
     }
+    sfx_play(SFX_TURN);  // a snap at nothing
 }
 
 static void take_key(void) {
@@ -1137,7 +1124,6 @@ static void step(void) {
         place_food(0);
     }
     if (grows) hud_score();
-    check_coils();
     if (door) {
         exit_timer = 1;
         exit_side = side;
@@ -1342,8 +1328,8 @@ static uint8_t enemies_update(void) {
             }
             continue;
         }
-        // Touched by the body, it freezes where it is (and trembles), so a
-        // noodle that reaches it can wrap it.
+        // Touched by the body, it freezes where it is (and trembles): pin it,
+        // then bite.
         uint8_t held = en_held[i] = enemy_touching(i);
         if (en_kind[i] == EK_SKELETON) {
             // It stands still to throw; held, it can't.
@@ -1623,6 +1609,8 @@ void play_update(void) BANKED {
     if (paused) return;
     if (name_timer && !--name_timer) hud_draw();
     uint8_t p = joy_pressed;
+    if (chomp_timer) chomp_timer--;
+    if (p & J_A) chomp();
     if (p & J_RIGHT) queue_turn(DIR_RIGHT);
     if (p & J_LEFT) queue_turn(DIR_LEFT);
     if (p & J_UP) queue_turn(DIR_UP);

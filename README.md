@@ -29,7 +29,7 @@ extracted on first build.
 | Button | Title | Play | Game over |
 |---|---|---|---|
 | D-pad | | Turn (two turns can be queued between moves; no reversing) | |
-| START / A | Start a game | START: pause / resume | Back to the title |
+| START / A | Start a game | START: pause / resume; A: bite (cracks an enemy just ahead, then swallows it) | Back to the title |
 
 ## Code structure
 

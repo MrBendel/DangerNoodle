@@ -72,7 +72,7 @@ static const uint8_t spikes[] = {
 // the left side, across the top (the ring is a side room), down the right and
 // back west to the heavy buttons, whose key opens the entrance's east door.
 //
-//   THE RING      COIL A BEETLE   BEETLE GUARD    HEAD AND TAIL
+//   THE RING      BITE A BEETLE   BEETLE GUARD    HEAD AND TAIL
 //   THE S         FOUR CORNERS    HEAVY BUTTONS   IN ORDER
 //   QUICK STEPS   TWO BUTTONS     ENTRANCE        TREASURE
 //                 SPIKE WALLS     BLADE TRAPS     BONE THROWERS
@@ -83,16 +83,16 @@ static const Room rooms[ROOM_COUNT] = {
     {8, 7, 6, 14, 3, 3, 1, 0, 2, {D_THEIRS, D_WALL, D_MINE, D_WALL}, quick, "QUICK STEPS"},
     {8, 7, 7, 8, 3, 11, 1, 0, 1, {D_MINE, D_WALL, D_WALL, D_THEIRS}, s_curve, "THE S"},
     {8, 7, 5, 14, 10, 10, 2, 1, 1, {D_WALL, D_THEIRS, D_MINE, D_WALL}, four_corners, "FOUR CORNERS"},
-    {8, 7, 7, 8, 12, 12, 2, 1, 0, {D_MINE, D_OPEN, D_WALL, D_THEIRS}, beetle, "COIL A BEETLE"},
+    {8, 7, 7, 8, 3, 3, 2, 1, 0, {D_MINE, D_OPEN, D_WALL, D_THEIRS}, beetle, "BITE A BEETLE"},
     {14, 12, 7, 8, 3, 8, 1, 0, 0, {D_OPEN, D_WALL, D_WALL, D_WALL}, ring, "THE RING"},
-    {8, 7, 7, 13, 12, 12, 2, 2, 0, {D_MINE, D_THEIRS, D_WALL, D_WALL}, guard, "BEETLE GUARD"},
+    {8, 7, 7, 13, 4, 4, 2, 2, 0, {D_MINE, D_THEIRS, D_WALL, D_WALL}, guard, "BEETLE GUARD"},
     {8, 7, 5, 12, 8, 8, 0, 3, 0, {D_WALL, D_THEIRS, D_WALL, D_MINE}, head_tail, "HEAD AND TAIL"},
     {8, 7, 7, 8, 3, 3, 1, 3, 1, {D_WALL, D_MINE, D_THEIRS, D_WALL}, in_order, "IN ORDER"},
     {8, 7, 7, 8, 4, 4, 1, 2, 1, {D_THEIRS, D_WALL, D_WALL, D_MINE}, heavy, "HEAVY BUTTONS"},
     {8, 7, 7, 8, 3, 3, 2, 3, 2, {D_WALL, D_LOCK, D_WALL, D_WALL}, empty, "TREASURE"},
     {8, 7, 7, 8, 3, 3, 1, 2, 3, {D_MINE, D_MINE, D_OPEN, D_WALL}, blades, "BLADE TRAPS"},
     {8, 7, 7, 8, 3, 3, 1, 1, 3, {D_THEIRS, D_WALL, D_WALL, D_WALL}, spikes, "SPIKE WALLS"},
-    {8, 7, 7, 8, 12, 12, 2, 3, 3, {D_WALL, D_THEIRS, D_WALL, D_WALL}, bones, "BONE THROWERS"},
+    {8, 7, 7, 8, 3, 3, 2, 3, 3, {D_WALL, D_THEIRS, D_WALL, D_WALL}, bones, "BONE THROWERS"},
 };
 
 uint8_t room_id;

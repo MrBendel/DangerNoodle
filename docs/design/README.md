@@ -45,12 +45,13 @@ a grid.
 
 ## Combat and enemies
 
-The core loop is coil, crack, eat: trap an enemy to break its armor, then swallow it
-before the timer runs out.
+The core loop is bite, crack, eat: bite an enemy (A) to break its armor, then swallow it
+before the timer runs out. (Until 2026-12-11 it was coil, crack, eat; surrounding an
+enemy with your body took too much length and patience.)
 
-1. **Coil:** surround the enemy with your body. In dungeons this must be a tight loop; in
-   the overworld a loose circle works.
-2. **Crack:** the armor breaks. Bigger armor needs a longer coil; some armor needs an
+1. **Bite:** a quick lunge at what's just ahead of your head. Pinning an enemy with your
+   body holds it still for the bite.
+2. **Crack:** the armor breaks. Bigger armor could need more bites; some armor needs an
    element first (melt ice armor with fire spit).
 3. **Eat:** reach the cracked enemy before its timer runs out. It flashes faster as time
    runs low. If you're too slow, it re-armors, flees, or despawns into a smaller pickup
@@ -59,15 +60,14 @@ before the timer runs out.
 - **Rewards:** eating grows you (small enemies one segment, big ones several) and gives
   you the enemy's element.
 - **Enemy attacks:** on a fixed real-time clock, not tied to your movement. An attack next
-  to you bites off a segment, so boosting can finish a coil before the next attack lands.
+  to you bites off a segment, so boosting can land a bite before the next attack does.
 - **Thrown food:** some enemies throw food at you, and eating it grows you. Bites take
   length away and thrown food gives it back, so length (your health in a room) rises and
   falls all through a fight instead of only going down. Throws are not random: the game
   decides how much food to throw to keep your length in the range the room is designed
   for, throwing more when you're short and less when you're long.
 - **Small critters** (bugs, mice) are just food, with no fight needed.
-- **Overworld combat:** a quick lunge bite as the baseline, plus spit items once earned.
-  Precise coiling stays special to dungeons.
+- **Overworld combat:** the same bite, plus spit items once earned.
 - **Items:** boomerang spit stuns; fire spit kills or melts armor.
 - **Bosses:** cracked in stages, with a shorter eat timer each phase, ending in a big
   swallow.

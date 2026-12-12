@@ -86,12 +86,13 @@ extern uint8_t door_x, door_y;
 extern uint8_t room_doors[4];  // its sides' kinds (room.c D_*), by DIR_*
 extern uint8_t door_open;      // solved (this visit or before)
 
-// Enemies on the block grid, two kinds. A beetle: coil round it (a ring of
-// body it can't get out of) to crack its shell, then eat it before it hardens
-// again; it bites a segment off you on its own clock if you're next to it. A
-// skeleton: when the head comes into its row or column of blocks it winds up
-// and throws a bone, which knocks a piece off the body it hits; coiled, it
-// falls apart, and the pile can be eaten before it gets up again.
+// Enemies on the block grid, two kinds. A beetle: bite it (A) to crack its
+// shell, then eat it (bite again, or go into it) before it hardens again; it
+// bites a segment off you on its own clock if you're next to it. A skeleton:
+// when the head comes into its row or column of blocks it winds up and throws
+// a bone, which knocks a piece off the body it hits; bitten, it falls apart,
+// and the pile can be eaten before it gets up again. Either one the body
+// touches stands still.
 #define ENEMY_MAX 2
 #define EN_NONE 0
 #define EN_ARMORED 1  // a beetle's shell whole, a skeleton standing

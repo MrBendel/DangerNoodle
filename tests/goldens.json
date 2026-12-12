@@ -4,11 +4,10 @@
   "paused": "4a30a200",
   "game-over": "2b47ec5d",
   "play-big-room": "7da97aa6",
-  "play-corners": "65cfcb81",
+  "play-corners": "e7aef5ac",
   "play-shape-made": "a1c44842",
   "play-next-room": "9aa10f88",
   "title-room-pick": "dbe6a699",
-  "room-beetle-cracked": "b6fc2084",
   "room-four-corners": "07d0feb7",
   "room-slide": "3fbf27a2",
   "room-came-in": "21107f80",
@@ -17,9 +16,9 @@
   "room-spikes-out": "1e0b5caf",
   "room-blade": "3c248e2c",
   "room-patrol": "62eb4acb",
-  "room-beetle-loose-coil": "9229bd2d",
-  "room-bone": "b9f459c5",
-  "room-skeleton-pile": "f2699abb",
-  "play-gem-special": "9f7eba75",
-  "play-gulp": "1f8e94b7"
+  "room-bone": "ea358893",
+  "room-skeleton-pile": "2d91d819",
+  "play-gem-special": "9c678c5d",
+  "play-gulp": "a7159052",
+  "room-beetle-bitten": "7d4c8007"
 }

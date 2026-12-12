@@ -7,7 +7,7 @@ import {
 } from './helpers.mjs';
 
 // The dungeon's rooms (src/room.c), by id.
-const ROOMS = { ENTRANCE: 0, TWO: 1, QUICK: 2, S: 3, CORNERS: 4, COIL: 5, RING: 6, GUARD: 7, HEADTAIL: 8, ORDER: 9, HEAVY: 10, TREASURE: 11, BLADES: 12, SPIKES: 13, BONES: 14 };
+const ROOMS = { ENTRANCE: 0, TWO: 1, QUICK: 2, S: 3, CORNERS: 4, BITE: 5, RING: 6, GUARD: 7, HEADTAIL: 8, ORDER: 9, HEAVY: 10, TREASURE: 11, BLADES: 12, SPIKES: 13, BONES: 14 };
 const NONE = 0xFF;
 
 test('boots to the title screen and runs one loop per frame', () => {
@@ -407,7 +407,7 @@ test('covering every stone of the shape at once opens the door', () => {
 });
 
 // --- The dungeon's rooms (src/room.c), each solved along a planned path. ---
-const SFX_WRONG = 6, SFX_BITE = 8, SFX_KEY = 9;
+const SFX_TURN = 2, SFX_WRONG = 6, SFX_CRACK = 7, SFX_BITE = 8, SFX_KEY = 9;
 const room = (n) => startGame(undefined, 4242, n);
 
 /** Follow a path: [dir, moves] pairs. */
@@ -503,40 +503,45 @@ const pinnedPath = (emu, steps) => {
   return emu;
 };
 
-test('coil a beetle: coil it to crack it, then eat it', () => {
-  const emu = pin(room(ROOMS.COIL));
+test('bite a beetle (A) to crack it, then go into it to eat it', () => {
+  const emu = pin(room(ROOMS.BITE));
   assert.deepEqual([emu.v('en_cx'), emu.v('en_cy')], [12, 6]);
-  pinnedPath(emu, [['RIGHT', 4], ['UP', 3], ['RIGHT', 3], ['DOWN', 3]]);
+  pinnedPath(emu, [['UP', 1], ['RIGHT', 3]]);  // (10, 7): it's 2 cells ahead
   assert.equal(emu.v('en_state'), 1, 'armored');
-  pinnedPath(emu, [['LEFT', 2]]);  // the ring closes, 12 long
-  assert.equal(emu.v('noodle_len'), 12);
+  emu.tap('A');
   assert.equal(emu.v('en_state'), 2, 'cracked');
-  matchGolden(emu.idle(4), 'room-beetle-cracked');
-  turn(emu, 'UP');  // into it
+  assert.equal(emu.v('sfx_last'), SFX_CRACK);
+  matchGolden(emu.idle(2), 'room-beetle-bitten');
+  moves(emu, 2);  // into it
   assert.equal(emu.v('en_state'), 0, 'eaten');
   assert.equal(emu.v('score', 'u16'), 5);
   doorOpens(emu);
 });
 
+test('a second bite swallows it; a bite at nothing just snaps', () => {
+  const emu = pin(room(ROOMS.BITE));
+  emu.tap('A');
+  assert.equal(emu.v('sfx_last'), SFX_TURN, 'nothing there');
+  assert.ok(emu.v('chomp_timer') > 0);
+  assert.equal(emu.v('en_state'), 1);
+  pinnedPath(emu, [['UP', 1], ['RIGHT', 3]]);
+  emu.tap('A');
+  assert.equal(emu.v('en_state'), 2, 'cracked');
+  emu.tap('A');
+  assert.equal(emu.v('en_state'), 2, 'too soon: one bite at a time');
+  emu.until((e) => !e.v('chomp_timer'), 30, 'the next bite');
+  pin(emu).tap('A');
+  assert.equal(emu.v('en_state'), 0, 'swallowed');
+  assert.equal(emu.v('score', 'u16'), 5);
+});
+
 test('a beetle the body touches freezes where it is', () => {
-  const emu = pin(room(ROOMS.COIL));
+  const emu = pin(room(ROOMS.BITE));
   pinnedPath(emu, [['RIGHT', 4], ['UP', 1]]);  // (11, 7), beside it
   emu.write8(emu.symbols.addr('en_timer'), 2);  // it would step now
   emu.idle(4);
   assert.equal(emu.v('en_held'), 1);
   assert.deepEqual([emu.v('en_cx'), emu.v('en_cy')], [12, 6], 'still there');
-});
-
-test('a loose coil against the walls cracks it too', () => {
-  const emu = pin(room(ROOMS.COIL));
-  // The beetle in the top-left corner; the body walls off the 3x3 cells there.
-  emu.write8(emu.symbols.addr('en_cx'), 2);
-  emu.write8(emu.symbols.addr('en_cy'), 2);
-  pinnedPath(emu, [['UP', 1], ['LEFT', 5], ['UP', 2], ['RIGHT', 3], ['UP', 2]]);
-  assert.equal(emu.v('en_state'), 1, 'armored: open at (5, 2)');
-  pinnedPath(emu, [['UP', 1]]);  // (5, 2): shut
-  assert.equal(emu.v('en_state'), 2, 'cracked');
-  matchGolden(emu.idle(4), 'room-beetle-loose-coil');
 });
 
 // Skeletons (BONE THROWERS): skeleton 0 at cells (4, 4), 1 at (12, 10).
@@ -559,21 +564,22 @@ test('a skeleton throws a bone down its column at the head, and it knocks a piec
   assert.equal(emu.v('dead_timer'), 0);
 });
 
-test('a coiled skeleton falls apart, and the pile can be eaten', () => {
+test('a bitten skeleton falls apart, and the pile can be eaten', () => {
   const emu = room(ROOMS.BONES);
   u8s(emu, 'en_state', 1, 0);  // just the one
-  u8s(emu, 'en_cx', 0, 2);  // in the top-left corner
-  u8s(emu, 'en_cy', 0, 2);
-  pinnedPath(emu, [['UP', 1], ['LEFT', 5], ['UP', 2], ['RIGHT', 3], ['UP', 2], ['UP', 1]]);
+  u8s(emu, 'en_cx', 0, 10);  // in the head's row, ahead of it
+  u8s(emu, 'en_cy', 0, 8);
+  pinnedPath(emu, [['RIGHT', 1]]);  // (8, 8): it's 2 cells ahead
+  emu.tap('A');
   assert.equal(emu.v('en_state'), 2, 'fallen apart');
   matchGolden(emu.idle(4), 'room-skeleton-pile');
-  turn(emu, 'LEFT', 2);  // (4, 2), then into the pile
+  moves(emu, 2);  // into the pile
   assert.equal(emu.v('en_state'), 0, 'eaten');
   doorOpens(emu);
 });
 
 test('a green gem slows the enemies to half speed', () => {
-  const emu = pin(room(ROOMS.COIL));
+  const emu = pin(room(ROOMS.BITE));
   emu.tap('RIGHT');
   eatGem(pin(emu), GEM_SLOW);
   assert.ok(emu.v('slow_timer') > 0);
@@ -583,7 +589,7 @@ test('a green gem slows the enemies to half speed', () => {
 });
 
 test('the beetle bites a segment off when you are next to it', () => {
-  const emu = pin(room(ROOMS.COIL));
+  const emu = pin(room(ROOMS.BITE));
   pinnedPath(emu, [['RIGHT', 4], ['UP', 1]]);  // (11, 7), beside it
   emu.write8(emu.symbols.addr('grow_pending'), 0);
   const len = emu.v('noodle_len');
@@ -696,7 +702,7 @@ test('a bigger room fades in instead of sliding', () => {
   turn(emu, 'RIGHT');
   emu.until((e) => e.v('in_transition'), 60, 'the fade');
   settle(emu, PLAY, 'the next room');
-  assert.equal(emu.v('room_id'), ROOMS.COIL);
+  assert.equal(emu.v('room_id'), ROOMS.BITE);
   assert.deepEqual([emu.v('head_x'), emu.v('head_y')], [2, 8], 'in by its west door');
   assert.equal(emu.v('dead_timer'), 0);
 });

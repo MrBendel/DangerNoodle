@@ -81,11 +81,12 @@ engine. Proposals, not decisions: change freely.
   neck, squash on parking.
 - **Enemies** are 16×16 sprites on the block grid (RogueGB's `sprite_slot.c` draws
   16×16 characters); critters, keys and the bulge's highlight can be 8×8.
-- **Coil detection:** when the head moves next to its own body, flood-fill from each
-  nearby enemy; an enemy whose region doesn't reach the room's open space is coiled.
-  A one-screen room (224 cells) is cheap to fill once per move; the largest (28×28 =
-  784 cells) may need the fill spread over frames.
-  "Tight loop" vs "loose circle" is a limit on the enclosed area.
+- **The bite (2026-12-11, replacing coiling):** coiling an enemy took a lot of
+  length and patience, so A bites instead: the head lunges 4 px and back, and an
+  enemy within 2 cells ahead (the way it's going) cracks; bitten again, or
+  run into, it's swallowed. One bite every 24 frames (`chomp` in `src/play.c`).
+  The coil's flood fill is gone; the rooms built for coiling start at length 3
+  (4 for the beetle guard's heavy button).
 - **Switches** are cells under the body: the room's switch list is checked against the
   cells that changed this move (head entering, tail leaving), not the whole body.
 - **Shapes (first version, 2026-11-12):** stones set in the floor (8x8 cells, their
@@ -105,18 +106,15 @@ engine. Proposals, not decisions: change freely.
     down at once and every beetle is eaten.
   - **Beetles** step a block every 40 frames on their own clock and bite the tail
     off every 3 s when the body is beside them (red first, standing still).
-    Running into one parks you. Touched by the body, one freezes (trembling) so
-    it can be wrapped (2026-11-15: chasing a walking beetle round a 12-cell ring
-    was too hard). Coiling one cracks it for 4 s, and the head eats it for 3
-    segments. A coil is loose (also 2026-11-15): the floor it can reach is at
-    most 24 cells (a flood fill, a bit per cell, stopping at 24), so a wide loop
-    counts, and so does half a loop against a wall or in a corner.
+    Running into one parks you. Touched by the body, one freezes (trembling):
+    pin it, then bite. Bitten (once coiled; see the bite above), it cracks for
+    4 s, and the head eats it for 3 segments.
   - **Skeletons** (2026-12-08: enemies with weapons) wander and freeze like
     beetles but don't bite: when the head comes into a skeleton's row or column
     of blocks, it turns to face it, winds up (flashing red, 24 frames) and
     throws a bone, 2 px a frame, from half a block out. The bone knocks a piece
     off whatever part of the body it reaches first and stops at the walls; one
-    bone each in flight, 2 s between throws, none while held. Coiled, a
+    bone each in flight, 2 s between throws, none while held. Bitten, a
     skeleton falls into a pile of bones that can be eaten like a cracked
     beetle, twitching before it gets up. Art: DG Monsters Expansion's
     bone-throwing skeleton (its archers' bows need more colors than a sprite
@@ -225,7 +223,7 @@ The smallest slice that tests the dungeon rules:
 3. HUD: hearts, current length, the length the room needs.
 4. Critters to eat (one segment each, a little faster each time).
 5. A latched two-button switch that opens the exit door.
-6. One armored enemy: coil to crack, then eat before its timer runs out; its attack on a
+6. One armored enemy: bite to crack (coil, until 2026-12-11), then eat before its timer runs out; its attack on a
    real-time clock bites off a segment.
 
 The boost question decides the input map early: in dungeons A and B are both free, so a
