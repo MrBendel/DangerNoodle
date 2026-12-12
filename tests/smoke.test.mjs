@@ -564,18 +564,47 @@ test('a skeleton throws a bone down its column at the head, and it knocks a piec
   assert.equal(emu.v('dead_timer'), 0);
 });
 
-test('a bitten skeleton falls apart, and the pile can be eaten', () => {
+// One skeleton in the head's row, 2 cells ahead of it at (8, 8), bitten.
+const bittenSkeleton = () => {
   const emu = room(ROOMS.BONES);
   u8s(emu, 'en_state', 1, 0);  // just the one
-  u8s(emu, 'en_cx', 0, 10);  // in the head's row, ahead of it
+  u8s(emu, 'en_cx', 0, 10);
   u8s(emu, 'en_cy', 0, 8);
-  pinnedPath(emu, [['RIGHT', 1]]);  // (8, 8): it's 2 cells ahead
+  pinnedPath(emu, [['RIGHT', 1]]);
   emu.tap('A');
   assert.equal(emu.v('en_state'), 2, 'fallen apart');
-  matchGolden(emu.idle(4), 'room-skeleton-pile');
-  moves(emu, 2);  // into the pile
+  return emu;
+};
+
+test('a bitten skeleton falls apart, its skull pops up, and eaten it goes up in a puff', () => {
+  const emu = bittenSkeleton();
+  matchGolden(emu.idle(4), 'room-skeleton-skull');  // in the air
+  moves(emu, 2);  // into the skull
   assert.equal(emu.v('en_state'), 0, 'eaten');
+  assert.ok(emu.v('poof_timer') > 0, 'a puff');
+  matchGolden(emu.idle(8), 'room-skeleton-poof');
+  emu.until((e) => !e.v('poof_timer'), 30, 'the puff to clear');
   doorOpens(emu);
+});
+
+test('a skull left alone hops about, then shakes, and the skeleton gets up again', () => {
+  const emu = bittenSkeleton();
+  emu.tap('UP');  // out of its way
+  const at = () => [emu.v('en_cx'), emu.v('en_cy')];
+  const was = at();
+  emu.write8(emu.symbols.addr('en_bite'), 1);
+  emu.idle(2);
+  assert.notDeepEqual(at(), was, 'it hopped');
+  const SKULL_SHAKE = 60;
+  emu.write8(emu.symbols.addr('en_timer'), SKULL_SHAKE);
+  emu.write8(emu.symbols.addr('en_bite'), 1);
+  const there = at();
+  emu.idle(4);
+  assert.deepEqual(at(), there, 'shaking, it stays put');
+  assert.equal(emu.v('en_state'), 2);
+  emu.write8(emu.symbols.addr('en_timer'), 3);
+  emu.idle(4);
+  assert.equal(emu.v('en_state'), 1, 'up again');
 });
 
 test('a green gem slows the enemies to half speed', () => {

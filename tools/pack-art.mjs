@@ -118,9 +118,13 @@ export const DUNGEON = {
 // The skeleton (DG Monsters Expansion): a 16x16 box out of each 32x32 frame of
 // its sheets, every pixel mapped to the nearest of three colors (light to dark;
 // it shares the blades' sprite palette). The sheets' rows face down, right, up,
-// left; left is right flipped. Each animation: [sheet, row, frames], with the
-// same names and frame counts as the placeholder (tools/tile-art.mjs).
+// left; left is right flipped. Each animation: [sheet, row, frames, crop, frame
+// size (32x32 if not given)], with the same names and frame counts as the
+// placeholder (tools/tile-art.mjs).
 const SKELETONS = 'artwork/Asset Packs/DG Monsters Expansion/Skeletons';
+// The puff a skull goes up in: BURST_VFX's small dust (24x16 frames), the half
+// that blows right (src/play.c mirrors it for the left).
+const DUST = path.relative(SKELETONS, 'artwork/Asset Packs/BURST_VFX/Dust/Dust_Small_A_Standard.png');
 export const SKELETON = {
   dir: SKELETONS,
   crop: [8, 9],
@@ -132,8 +136,9 @@ export const SKELETON = {
     throw_right: ['1Skeleton-Throwing.png', 1, [2, 5]],
     throw_up: ['1Skeleton-Throwing.png', 2, [2, 5]],
     throw_down: ['1Skeleton-Throwing.png', 0, [2, 5]],
-    pile: ['1Skeleton-Death 2.png', 0, [7, 3]],  // fallen apart, and getting up
+    skull: ['1Skeleton-Death 2.png', 0, [7, 3]],  // bitten: the loose skull, and getting up
     bone: ['1Skeleton-Bone.png', 0, [0, 1, 2, 3], [8, 8]],  // its own crop
+    poof: [DUST, 0, [0, 1, 2], [4, 0], [24, 16]],
   },
 };
 

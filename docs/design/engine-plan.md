@@ -115,10 +115,14 @@ engine. Proposals, not decisions: change freely.
     throws a bone, 2 px a frame, from half a block out. The bone knocks a piece
     off whatever part of the body it reaches first and stops at the walls; one
     bone each in flight, 2 s between throws, none while held. Bitten, a
-    skeleton falls into a pile of bones that can be eaten like a cracked
-    beetle, twitching before it gets up. Art: DG Monsters Expansion's
-    bone-throwing skeleton (its archers' bows need more colors than a sprite
-    has). The room BONE THROWERS, east of the blade traps, has two.
+    skeleton falls apart (2026-12-12): its skull pops up and hops a block about
+    every 24 frames (not while the body touches it). Bite it again, or go into
+    it, and it goes up in a puff of dust (both ways from the skull: BURST_VFX's
+    small dust, mirrored) and is eaten for 3 segments. Left 3 s, the skull
+    shakes in place for 1 s and the skeleton gets up where it is. Art: DG
+    Monsters Expansion's bone-throwing skeleton (its archers' bows need more
+    colors than a sprite has); the skull is its Death 2 sheet's. The room BONE
+    THROWERS, east of the blade traps, has two.
 - **First dungeon (2026-11-13):** the demo rooms, an entrance and a treasure room on
   a 4x3 grid (`src/room.c` draws the map). Each side of a room has a door kind:
   wall, open, a shutter (open once the room on one side is solved), or locked.

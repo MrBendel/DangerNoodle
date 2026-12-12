@@ -90,13 +90,14 @@ extern uint8_t door_open;      // solved (this visit or before)
 // shell, then eat it (bite again, or go into it) before it hardens again; it
 // bites a segment off you on its own clock if you're next to it. A skeleton:
 // when the head comes into its row or column of blocks it winds up and throws
-// a bone, which knocks a piece off the body it hits; bitten, it falls apart,
-// and the pile can be eaten before it gets up again. Either one the body
-// touches stands still.
+// a bone, which knocks a piece off the body it hits; bitten, it falls apart
+// and its skull hops about: bite it again (or go into it) before it shakes and
+// gets up again, and it goes up in a puff. Either one the body touches stands
+// still.
 #define ENEMY_MAX 2
 #define EN_NONE 0
 #define EN_ARMORED 1  // a beetle's shell whole, a skeleton standing
-#define EN_CRACKED 2  // ... cracked, fallen apart: it can be eaten
+#define EN_CRACKED 2  // ... cracked, a loose skull: it can be eaten
 #define EK_BEETLE 0
 #define EK_SKELETON 1
 extern uint8_t en_count;  // in the room at the start

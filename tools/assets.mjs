@@ -276,14 +276,15 @@ function asciiImage(rows) {
 function skeletonImages() {
   if (!packArtOn(ROOT)) return Object.fromEntries(Object.entries(SKELETON_ANIMS).map(([k, v]) => [k, v.map(asciiImage)]));
   const out = {};
-  for (const [name, [file, row, frames, crop]] of Object.entries(SKELETON.anims)) {
+  for (const [name, [file, row, frames, crop, size]] of Object.entries(SKELETON.anims)) {
     const img = decodePng(fs.readFileSync(path.join(ROOT, SKELETON.dir, file)));
     const [cx, cy] = crop ?? SKELETON.crop;
+    const [fw, fh] = size ?? [32, 32];
     out[name] = frames.map((f) => {
       const rgba = new Uint8Array(16 * 16 * 4);
       for (let y = 0; y < 16; y++) {
         for (let x = 0; x < 16; x++) {
-          const i = ((row * 32 + cy + y) * img.width + f * 32 + cx + x) * 4;
+          const i = ((row * fh + cy + y) * img.width + f * fw + cx + x) * 4;
           if (img.rgba[i + 3] < 128) continue;
           let best = null, bestD = Infinity;
           for (const c of SKELETON.palette) {

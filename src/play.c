@@ -75,6 +75,11 @@ static const uint8_t gem_pick[4] = {GEM_RARE, GEM_SLOW, GEM_SHRINK, GEM_SLOW};
 #define THROW_EVERY 120   // frames from one throw to the next it can make
 #define THROW_WIND 24     // frames it winds up (flashing) before the bone goes
 #define BONE_SPEED 2      // px a frame
+#define SKULL_FIRST 32    // bitten, its skull hops off after this many frames
+#define SKULL_BEAT 24     // ... then a hop (a block) this often
+#define SKULL_SHAKE 60    // it shakes in place this long before it gets up again
+#define SKULL_RISE 12     // ... the last of them getting up
+#define POOF_STEP 6       // frames each of the puff's three frames shows
 #define EAT_GROW 3        // segments a beetle (or a skeleton) is worth
 #define EAT_SCORE 5
 // Hazards (game.h).
@@ -134,6 +139,9 @@ uint8_t en_face[ENEMY_MAX];   // a skeleton: the way it faces (DIR_*)
 uint8_t en_throw[ENEMY_MAX];  // ... winding up: frames to the throw (0: not)
 // Each skeleton's bone in flight: on, its 16x16 box's top-left (room px), its way.
 uint8_t bn_on[ENEMY_MAX], bn_x[ENEMY_MAX], bn_y[ENEMY_MAX], bn_dir[ENEMY_MAX];
+// The puff a skull goes up in when it's bitten again: frames to go (0: none),
+// and the skull's 16x16 box's top-left (room px).
+uint8_t poof_timer, poof_x, poof_y;
 // The skeleton's frames and animations (build/gen/skeleton.h), copied to RAM:
 // they're read every frame.
 static uint8_t sk_frames[SKELETON_FRAME_COUNT * 4], sk_anims[SKELETON_ANIM_COUNT * 2];
@@ -162,6 +170,7 @@ static void hurt_end(void);
 #define SPR_BONE (SPR_BLADE + 2 * BLADE_MAX)
 #define SPR_GULP (SPR_BONE + 2 * ENEMY_MAX)
 #define S_GULP 18   // a swallowed lump, 16x16: its left column, then (+2) its right
+#define SPR_POOF (SPR_GULP + 2 * GULP_MAX)  // 32x16: four
 // The skeleton's sprite tiles, after the noodle's (8x16 mode: an even tile).
 #define S_SKELETON ((NOODLE_SPR_TILE_COUNT + 1) & ~1)
 #if S_SKELETON + SKELETON_COLUMN_COUNT * 2 > 128
@@ -418,11 +427,14 @@ static void sk_show(uint8_t n, uint8_t f, uint8_t pal, uint8_t px, uint8_t py) {
 // A skeleton's walk and throw, by the way it faces (DIR_*).
 static const uint8_t sk_walk[4] = {SKELETON_ANIM_WALK_RIGHT, SKELETON_ANIM_WALK_LEFT, SKELETON_ANIM_WALK_UP, SKELETON_ANIM_WALK_DOWN};
 static const uint8_t sk_throw[4] = {SKELETON_ANIM_THROW_RIGHT, SKELETON_ANIM_THROW_LEFT, SKELETON_ANIM_THROW_UP, SKELETON_ANIM_THROW_DOWN};
+// A skull's hop: px up, by frames into it (it slides a block meanwhile).
+static const uint8_t skull_hop[] = {0, 3, 5, 6, 6, 5, 3, 0};
 
 // The enemies, sliding a block at a time. A beetle: its shell (red before a
 // bite), or soft once cracked (flashing as it hardens). A skeleton: walking
-// (striding while it slides), winding up to throw (flashing red), or a pile of
-// bones (twitching as it gets up). Held by the body, either trembles.
+// (striding while it slides), winding up to throw (flashing red), or, bitten,
+// its skull hopping about (shaking, then getting up, when its time's nearly
+// up). Held by the body, either trembles.
 static void enemies_draw(void) {
     for (uint8_t i = 0; i < ENEMY_MAX; i++) {
         uint8_t n = SPR_ENEMY + (i << 1);
@@ -439,8 +451,10 @@ static void enemies_draw(void) {
         if (en_kind[i] == EK_SKELETON) {
             pal = SPR_PAL_STEEL;
             if (en_state[i] == EN_CRACKED) {
-                tile = sk_anims[SKELETON_ANIM_PILE << 1];
-                if (en_timer[i] < CRACK_WARN && (en_timer[i] & 8)) tile++;  // getting up
+                tile = sk_anims[SKELETON_ANIM_SKULL << 1];
+                if (en_timer[i] < SKULL_RISE) tile++;  // getting up
+                else if (en_timer[i] < SKULL_SHAKE) px += (uint8_t)frame_count & 2 ? 1 : -1;
+                else if (k < sizeof skull_hop) py -= skull_hop[k];
             } else if (en_throw[i]) {
                 tile = sk_anims[sk_throw[en_face[i]] << 1] + (en_throw[i] <= THROW_WIND / 3);
                 if (en_throw[i] & 4) pal = SPR_PAL_ANGRY;
@@ -478,6 +492,25 @@ static void bones_draw(void) {
             continue;
         }
         sk_show(n, f, SPR_PAL_STEEL, bn_x[i], bn_y[i]);
+    }
+}
+
+// The puff (POOF_STEP frames each of three), 32x16 over the skull's box: the
+// right half as drawn, the left mirrored.
+static void poof_draw(void) {
+    if (!poof_timer) {
+        for (uint8_t n = SPR_POOF; n < SPR_POOF + 4; n++) move_sprite(n, 0, 0);
+        return;
+    }
+    const uint8_t *fr = &sk_frames[(sk_anims[SKELETON_ANIM_POOF << 1] + (poof_timer > 2 * POOF_STEP ? 0 : poof_timer > POOF_STEP ? 1 : 2)) << 2];
+    for (uint8_t c = 0; c < 2; c++) {
+        uint8_t t = S_SKELETON + (fr[c << 1] << 1), f = fr[(c << 1) + 1];
+        set_sprite_tile(SPR_POOF + 2 + c, t);  // the right half: columns 0, 1
+        set_sprite_prop(SPR_POOF + 2 + c, SPR_PAL_STEEL | f);
+        place(SPR_POOF + 2 + c, poof_x + 8 + (c << 3), poof_y);
+        set_sprite_tile(SPR_POOF + 1 - c, t);  // the left: mirrored
+        set_sprite_prop(SPR_POOF + 1 - c, SPR_PAL_STEEL | (f ^ S_FLIPX));
+        place(SPR_POOF + 1 - c, poof_x - (c << 3), poof_y);
     }
 }
 
@@ -649,7 +682,7 @@ static void room_begin(void) {
         bl_dir[i] = bl_go[i];
     }
     hurt_end();
-    slow_timer = chomp_timer = 0;
+    slow_timer = chomp_timer = poof_timer = 0;
     memset(gl_n, 0, sizeof(gl_n));
     if (!sw_count && !en_count) done = room_done[room_id] = 1;  // nothing to solve
     door_open = done;
@@ -759,6 +792,7 @@ void play_enter(void) BANKED {
     enemies_draw();
     blades_draw();
     bones_draw();
+    poof_draw();
 }
 
 // The cell next to (x, y) in direction d, in ahead_x/ahead_y.
@@ -938,7 +972,8 @@ static uint8_t body_hit(uint8_t run) {
 }
 
 // The bite (A): the head snaps at what's just ahead. An armored enemy cracks
-// (a skeleton falls apart); a cracked one is swallowed. chomp_timer counts down
+// (a skeleton falls apart, its skull hopping off); a cracked one is swallowed
+// (a skull goes up in a puff). chomp_timer counts down
 // from CHOMP_COOL.
 static void eat_enemy(uint8_t i);
 static void chomp(void) {
@@ -960,6 +995,10 @@ static void chomp(void) {
         } else {
             en_state[e] = EN_CRACKED;
             en_timer[e] = CRACK_FRAMES;
+            // A skeleton falls apart, and its skull pops up to hop about.
+            en_bite[e] = SKULL_FIRST;
+            en_k[e] = 0;
+            en_bx[e] = en_by[e] = 0;
             sfx_play(SFX_CRACK);
         }
         return;
@@ -977,6 +1016,11 @@ static void take_key(void) {
 
 static void eat_enemy(uint8_t i) {
     en_state[i] = EN_NONE;
+    if (en_kind[i] == EK_SKELETON) {  // its skull goes up in a puff
+        poof_timer = 3 * POOF_STEP;
+        poof_x = en_cx[i] << 3;
+        poof_y = en_cy[i] << 3;
+    }
     gulp(EAT_GROW);
     score += EAT_SCORE;
     if (score > best_score) best_score = score;
@@ -1201,6 +1245,7 @@ static void slide_update(void) {
     enemies_draw();
     blades_draw();
     bones_draw();
+    poof_draw();
 }
 
 // START: the map on the window, over the whole screen (and no sprites); again,
@@ -1301,6 +1346,25 @@ static uint8_t in_line(uint8_t i) {
     return 0xFF;
 }
 
+// Enemy i steps a block a random way, or the next way round that's free.
+static void enemy_wander(uint8_t i) {
+    uint8_t d = rand() & 3;
+    for (uint8_t tries = 0; tries < 4; tries++, d = (d + 1) & 3) {
+        int8_t dx = d == DIR_RIGHT ? 2 : d == DIR_LEFT ? -2 : 0;
+        int8_t dy = d == DIR_DOWN ? 2 : d == DIR_UP ? -2 : 0;
+        uint8_t x = en_cx[i] + dx, y = en_cy[i] + dy;
+        if (!enemy_can_go(i, x, y)) continue;
+        en_cx[i] = x;
+        en_cy[i] = y;
+        en_bx[i] = -(dx >> 1);
+        en_by[i] = -(dy >> 1);
+        en_k[i] = 0;
+        en_step[i]++;
+        en_face[i] = d;
+        return;
+    }
+}
+
 // Skeleton i lets its bone go, from its hand (half a block out from where it
 // stands), the way it faces.
 static void bone_throw(uint8_t i) {
@@ -1312,7 +1376,8 @@ static void bone_throw(uint8_t i) {
 }
 
 // Every frame, on their own clock: beetles wander a block at a time, bite
-// what's next to them, and harden again if not eaten in time. Returns the
+// what's next to them, and harden again if not eaten in time; a bitten
+// skeleton's skull hops about, then gets up again. Returns the
 // number left.
 static uint8_t enemies_update(void) {
     uint8_t left = 0;
@@ -1325,6 +1390,10 @@ static uint8_t enemies_update(void) {
                 en_state[i] = EN_ARMORED;
                 en_timer[i] = ENEMY_BEAT;
                 en_bite[i] = BITE_EVERY;
+            } else if (en_kind[i] == EK_SKELETON && en_timer[i] >= SKULL_SHAKE && !--en_bite[i]) {
+                // A skull hops a block, unless the body pins it.
+                en_bite[i] = SKULL_BEAT;
+                if (!enemy_touching(i)) enemy_wander(i);
             }
             continue;
         }
@@ -1355,22 +1424,7 @@ static uint8_t enemies_update(void) {
         en_timer[i] = ENEMY_BEAT;
         if (held) continue;
         if (en_kind[i] == EK_BEETLE && en_bite[i] < BITE_WARN) continue;  // it stands still before a bite
-        // A step a random way, or the next way round that's free.
-        uint8_t d = rand() & 3;
-        for (uint8_t tries = 0; tries < 4; tries++, d = (d + 1) & 3) {
-            int8_t dx = d == DIR_RIGHT ? 2 : d == DIR_LEFT ? -2 : 0;
-            int8_t dy = d == DIR_DOWN ? 2 : d == DIR_UP ? -2 : 0;
-            uint8_t x = en_cx[i] + dx, y = en_cy[i] + dy;
-            if (!enemy_can_go(i, x, y)) continue;
-            en_cx[i] = x;
-            en_cy[i] = y;
-            en_bx[i] = -(dx >> 1);
-            en_by[i] = -(dy >> 1);
-            en_k[i] = 0;
-            en_step[i]++;
-            en_face[i] = d;
-            break;
-        }
+        enemy_wander(i);
     }
     return left;
 }
@@ -1600,6 +1654,7 @@ void play_update(void) BANKED {
         enemies_draw();
         blades_draw();
         bones_draw();
+        poof_draw();
         return;
     }
     if (joy_pressed & J_START) {
@@ -1634,6 +1689,7 @@ void play_update(void) BANKED {
     }
     food_spin();
     gulp_update();
+    if (poof_timer) poof_timer--;
     gem_update();
     if (dead_timer) return;
     hurt_update();
@@ -1645,4 +1701,5 @@ void play_update(void) BANKED {
     enemies_draw();
     blades_draw();
     bones_draw();
+    poof_draw();
 }
