@@ -51,6 +51,8 @@ extracted on first build.
 | `src/game_over.c` | Score and best; START returns to the title |
 | `tools/build.mjs` | The build: assets, compile, link, bank 0 and work RAM checks |
 | `tools/assets.mjs` | PNG → tiles and 16×16 sprite animations; ASCII-art tiles and 16×16 metatiles from `tools/tile-art.mjs` |
+| `dungeons/*.txt` | The dungeons, drawn as text: rooms, doors, switches, enemies, pots (format: `tools/rooms.mjs`) |
+| `tools/rooms.mjs` | Turns `dungeons/*.txt` into the room table (`build/gen/rooms_data.h`) |
 | `tools/pack-art.mjs` | Where the game's tiles are in the purchased packs (coordinates and palettes, no pixels) |
 | `tools/fonts.mjs` | The font sheet → glyph tables for `text.c` |
 | `tools/serve.mjs` | The local playtest server (live rebuild + reload, saves replays to `replays/`) |

@@ -767,7 +767,7 @@ static void room_begin(void) {
     food_set(GEM_BLUE, 0);
     spawn_timer = SPAWN_FIRST;
     room_name(room_id, room_title);
-    hud_note = room_id == ROOM_GOAL ? "DUNGEON CLEAR!" : room_title;
+    hud_note = room_goal ? "DUNGEON CLEAR!" : room_title;
     name_timer = NAME_FRAMES;
 }
 

@@ -28,6 +28,10 @@
   at the front (bottom). A one-screen room is 8x7 blocks above a one-row HUD; rooms up
   to 14x14 blocks scroll (`src/room.c`: the whole room sits in the 32x32 background
   map). Placeholder art is ASCII in `tools/tile-art.mjs`.
+- Dungeons are text files in `dungeons/` (one a dungeon, in name order; the format
+  is at the top of `tools/rooms.mjs`): edit rooms there, not in `src/room.c`. Room
+  ids run on through the files, so add new dungeons after the first (the tests
+  use the first's ids).
 - Never commit build output or the extracted `tools/.gbdk-*` folders.
 - Purchased art lives in the private repo MrBendel/gameboy-art (`packs/`), cloned
   beside this one (`../gameboy-art`) or at `$GB_ART`; `artwork/Asset Packs/` is the

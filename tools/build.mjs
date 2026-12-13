@@ -16,6 +16,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { buildAssets, GEN_DIR } from './assets.mjs';
+import { buildRooms } from './rooms.mjs';
 import { buildFonts } from './fonts.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -148,6 +149,7 @@ export function build({ clean = false, quiet = false } = {}) {
 
   // Generated sources (artwork -> tiles, fonts) live in build/gen/ and are never committed.
   buildFonts({ quiet });  // a header, included by src/text.c
+  buildRooms();  // the dungeons (dungeons/*.txt): headers, included by src/room.c
   const genSources = buildAssets({ quiet });
   const sources = [...walk(srcDir, ['.c', '.s']), ...genSources];
   if (!sources.length) throw new Error('no sources in src/');

@@ -8,9 +8,8 @@
 #include "game.h"
 #include "room.h"
 
-// The dungeon: a grid of rooms (DUNGEON_W x DUNGEON_H), each a puzzle or an
-// enemy from the design doc's toolkit, joined by doors in the middle of their
-// sides. A door's kind, by side (DIR_* order: right, left, up, down):
+// The dungeons: each a grid of rooms, each a puzzle or an enemy from the design
+// doc's toolkit, joined by doors in the middle of their sides. A door's kind, by side (DIR_* order: right, left, up, down):
 #define D_WALL 0
 #define D_OPEN 1
 #define D_MINE 2    // a shutter, open once this room is solved
@@ -43,68 +42,16 @@ typedef struct {
     uint8_t doors[4];
     const uint8_t *objects;
     const char *name;
+    uint8_t dungeon;              // which dungeon it's in (rooms_data.h)
+    uint8_t goal;                 // reaching it clears the dungeon
 } Room;
 
-// Gems come only from killing enemies and smashing pots, so rooms have pots
-// (back each visit), and a room that needs you longer than you come in sends
-// beetles in until you are (src/play.c, spawn_update).
-static const uint8_t entrance[] = {O_POT, 0, 0, O_POT, 0, 6, O_POT, 7, 6, O_END};
-static const uint8_t treasure[] = {O_POT, 1, 1, O_POT, 6, 1, O_POT, 3, 0, O_POT, 1, 5, O_POT, 6, 5, O_END};
-static const uint8_t s_curve[] = {O_STONES, 11, 12, 3, 13, 3, 14, 3, 12, 4, 12, 5, 13, 5, 14, 5, 14, 6, 12, 7, 13, 7, 14, 7,
-    O_POT, 0, 0, O_POT, 0, 6, O_POT, 7, 6, O_END};
-static const uint8_t ring[] = {O_STONES, 8, 12, 4, 13, 4, 14, 4, 12, 5, 14, 5, 12, 6, 13, 6, 14, 6,
-    O_POT, 0, 0, O_POT, 13, 0, O_POT, 0, 11, O_POT, 4, 6, O_POT, 12, 7, O_END};
-static const uint8_t two_buttons[] = {O_BUTTON, SW_LATCH, 1, 1, O_BUTTON, SW_LATCH, 6, 5, O_BEETLE, 4, 3, O_END};
-static const uint8_t four_corners[] = {O_BUTTON, 0, 2, 2, O_BUTTON, 0, 4, 2, O_BUTTON, 0, 2, 4, O_BUTTON, 0, 4, 4,
-    O_POT, 0, 0, O_POT, 7, 0, O_END};
-static const uint8_t heavy[] = {O_BUTTON, SW_LATCH | SW_HEAVY, 2, 1, O_BUTTON, SW_LATCH | SW_HEAVY, 5, 4, O_KEY, 9, 10, O_END};
-static const uint8_t quick[] = {O_BUTTON, SW_TIMED, 1, 1, O_BUTTON, SW_TIMED, 3, 3, O_BUTTON, SW_TIMED, 5, 5, O_END};
-static const uint8_t in_order[] = {O_BUTTON, SW_ORDER(1), 5, 1, O_BUTTON, SW_ORDER(2), 1, 4, O_BUTTON, SW_ORDER(3), 5, 5,
-    O_BEETLE, 3, 2, O_END};
-static const uint8_t head_tail[] = {O_BUTTON, SW_TAIL, 2, 3, O_BUTTON, SW_HEAD, 6, 3, O_POT, 0, 0, O_POT, 7, 0, O_POT, 7, 6, O_END};
-static const uint8_t beetle[] = {O_BEETLE, 5, 2, O_END};
-static const uint8_t guard[] = {O_BEETLE, 3, 1, O_BUTTON, SW_LATCH | SW_HEAVY, 6, 5, O_END};
-// A trap watches the east side; below, a pair of blades sweeps a row back and
-// forth together, between you and the button: slip through behind them.
-static const uint8_t blades[] = {
-    O_BLADE, 7, 2, O_PATROL, 0, 4, DIR_RIGHT, 4, O_PATROL, 2, 4, DIR_RIGHT, 4,
-    O_BUTTON, SW_LATCH, 6, 6, O_END};
-// Two skeletons throwing bones down the rows and columns they stand in.
-static const uint8_t bones[] = {O_SKELETON, 1, 1, O_SKELETON, 5, 4, O_END};
-// Spikes in three walls, firing in turn; the buttons are in the corners, where
-// the spikes stop (spikes never cover a switch).
-static const uint8_t spikes[] = {
-    O_SPIKES, DIR_UP, 4, 14, 0, O_SPIKES, DIR_LEFT, 4, 10, 60, O_SPIKES, DIR_DOWN, 4, 14, 120,
-    O_BUTTON, SW_LATCH, 0, 0, O_BUTTON, SW_LATCH, 0, 6, O_END};
-
-// The map (x right, y down), and the way through: west from the entrance, up
-// the left side, across the top (the ring is a side room), down the right and
-// back west to the heavy buttons, whose key opens the entrance's east door.
-//
-//   THE RING      BITE A BEETLE   BEETLE GUARD    HEAD AND TAIL
-//   THE S         FOUR CORNERS    HEAVY BUTTONS   IN ORDER
-//   QUICK STEPS   TWO BUTTONS     ENTRANCE        TREASURE
-//                 SPIKE WALLS     BLADE TRAPS     BONE THROWERS
-// (the hazards: down from the entrance, a side trip.)
-static const Room rooms[ROOM_COUNT] = {
-    {8, 7, 7, 6, 3, 3, 1, 2, 2, {D_LOCK, D_OPEN, D_THEIRS, D_OPEN}, entrance, "ENTRANCE"},
-    {8, 7, 7, 8, 3, 3, 1, 1, 2, {D_OPEN, D_MINE, D_WALL, D_WALL}, two_buttons, "TWO BUTTONS"},
-    {8, 7, 6, 14, 3, 3, 1, 0, 2, {D_THEIRS, D_WALL, D_MINE, D_WALL}, quick, "QUICK STEPS"},
-    {8, 7, 7, 8, 3, 11, 1, 0, 1, {D_MINE, D_WALL, D_WALL, D_THEIRS}, s_curve, "THE S"},
-    {8, 7, 5, 14, 6, 10, 2, 1, 1, {D_WALL, D_THEIRS, D_MINE, D_WALL}, four_corners, "FOUR CORNERS"},
-    {8, 7, 7, 8, 3, 3, 2, 1, 0, {D_MINE, D_OPEN, D_WALL, D_THEIRS}, beetle, "BITE A BEETLE"},
-    {14, 12, 7, 8, 3, 8, 1, 0, 0, {D_OPEN, D_WALL, D_WALL, D_WALL}, ring, "THE RING"},
-    {8, 7, 7, 13, 4, 4, 2, 2, 0, {D_MINE, D_THEIRS, D_WALL, D_WALL}, guard, "BEETLE GUARD"},
-    {8, 7, 5, 12, 5, 8, 1, 3, 0, {D_WALL, D_THEIRS, D_WALL, D_MINE}, head_tail, "HEAD AND TAIL"},
-    {8, 7, 7, 8, 3, 3, 1, 3, 1, {D_WALL, D_MINE, D_THEIRS, D_WALL}, in_order, "IN ORDER"},
-    {8, 7, 7, 8, 4, 4, 1, 2, 1, {D_THEIRS, D_WALL, D_WALL, D_MINE}, heavy, "HEAVY BUTTONS"},
-    {8, 7, 7, 8, 3, 3, 2, 3, 2, {D_WALL, D_LOCK, D_WALL, D_WALL}, treasure, "TREASURE"},
-    {8, 7, 7, 8, 3, 3, 1, 2, 3, {D_MINE, D_MINE, D_OPEN, D_WALL}, blades, "BLADE TRAPS"},
-    {8, 7, 7, 8, 3, 3, 1, 1, 3, {D_THEIRS, D_WALL, D_WALL, D_WALL}, spikes, "SPIKE WALLS"},
-    {8, 7, 7, 8, 3, 3, 2, 3, 3, {D_WALL, D_THEIRS, D_WALL, D_WALL}, bones, "BONE THROWERS"},
-};
+// The dungeons themselves are text (dungeons/*.txt: the format is in
+// tools/rooms.mjs), made into this table at build time.
+#include "rooms_data.h"
 
 uint8_t room_id;
+uint8_t room_goal;
 uint8_t room_bw, room_bh, room_tw, room_th, room_x1, room_y1;
 uint8_t room_start_x, room_start_y, room_start_len, room_need, room_food;
 uint8_t room_doors[4];
@@ -153,8 +100,9 @@ static uint8_t beyond(uint8_t id, uint8_t dir) {
         case DIR_UP: y--; break;
         default: y++; break;
     }
+    uint8_t k = rooms[id].dungeon;
     for (uint8_t i = 0; i < ROOM_COUNT; i++)
-        if (rooms[i].gx == x && rooms[i].gy == y) return i;
+        if (rooms[i].gx == x && rooms[i].gy == y && rooms[i].dungeon == k) return i;
     return 0xFF;
 }
 
@@ -223,6 +171,7 @@ void room_load(void) BANKED {
     room_start_len = r->start_len;
     room_need = r->need;
     room_food = r->food;
+    room_goal = r->goal;
     for (uint8_t d = 0; d < 4; d++) room_doors[d] = r->doors[d];
     room_tw = 4 + (room_bw << 1);
     room_th = 3 + (room_bh << 1);
@@ -470,15 +419,18 @@ void room_draw(void) BANKED {
     }
 }
 
-// The map: a box per room seen (the one you're in, lit), the doors between
-// them (dotted while shut), the room's name and the keys carried.
+// The map of the dungeon you're in: its name, a box per room seen (the one
+// you're in, lit), the doors between them (dotted while shut), the room's name
+// and the keys carried.
 #define MAP_X0 2  // the grid's top-left tile: rooms 3x2 tiles, a tile apart
 #define MAP_Y0 3
 void map_draw(void) BANKED {
     fill_win_rect(0, 0, SCREEN_TW, SCREEN_TH, 0);
-    win_text(4, 1, "DUNGEON MAP");
+    uint8_t k = rooms[room_id].dungeon;
+    win_text(2, 1, dungeon_names[k]);
     for (uint8_t i = 0; i < ROOM_COUNT; i++) {
         const Room *r = &rooms[i];
+        if (r->dungeon != k) continue;
         uint8_t x = MAP_X0 + (r->gx << 2), y = MAP_Y0 + r->gy * 3;
         if (room_seen[i]) fill_win_rect(x, y, 3, 2, i == room_id ? T_MAP_HERE : T_MAP_ROOM);
         // Its doors right and down (the others are its neighbours'), once

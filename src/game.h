@@ -24,12 +24,12 @@
 #define ROOM_BW_MAX 14
 #define ROOM_BH_MAX 14
 #define ROOM_TH_MAX (3 + 2 * ROOM_BH_MAX)
-// The dungeon (room.c): its rooms on a grid, joined by doors on their sides.
-#define ROOM_COUNT 15
-#define DUNGEON_W 4
-#define DUNGEON_H 4
-#define ROOM_GOAL 11  // the treasure room: the dungeon is cleared
+// The dungeons (room.c, from dungeons/*.txt): each its rooms on a grid (up to
+// 5 x 4, the map's), joined by doors on their sides. Room ids run on through
+// them all, in file order (ROOM_COUNT, DUNGEON_COUNT: build/gen/dungeons.h).
+#include "dungeons.h"
 extern uint8_t room_id;           // the room to play (tests set it before START)
+extern uint8_t room_goal;         // reaching it clears its dungeon
 extern uint8_t room_bw, room_bh;  // its size in blocks
 extern uint8_t room_tw, room_th;  // ... and in cells, walls included
 extern uint8_t room_x1, room_y1;  // the last open column and row
