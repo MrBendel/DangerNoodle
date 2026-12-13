@@ -150,9 +150,17 @@ extern uint8_t noodle_len;   // segments, the head included
 extern uint8_t noodle_dir;   // DIR_*: the way the head last moved
 extern uint8_t noodle_prev_dir;  // DIR_*: the way it went before its last turn
 extern uint8_t head_x, head_y;  // in cells
-extern uint8_t food_x, food_y;
-// What the food is. Every GEM_EVERY-th food (not a room's first) is a special
-// gem, for GEM_FRAMES (blinking at the end) before it turns blue:
+// Gems on the floor (gem_x 0xFF: none). Nothing hands them out: killed enemies
+// and smashed pots drop them, a few at a time.
+#define GEM_MAX 8
+extern uint8_t gem_x[GEM_MAX], gem_y[GEM_MAX];
+// Pots: 16x16 blocks (their top-left cell) that stop the noodle like a wall;
+// bite one to smash it. They're back each time you come into the room.
+#define POT_MAX 8
+extern uint8_t pot_count, pot_cx[POT_MAX], pot_cy[POT_MAX], pot_on[POT_MAX];
+// What the gems on the floor are (all one kind at a time). Every GEM_EVERY-th
+// gem dropped, if the floor has no others, is a special one, for GEM_FRAMES
+// (blinking at the end) before it turns blue:
 //   GEM_RARE (purple)  worth GEM_RARE_GROW more segments and GEM_RARE_SCORE more points
 //   GEM_SLOW (green)   everything but the noodle runs at half speed for SLOW_FRAMES
 //   GEM_SHRINK (gold)  takes GEM_SHRINK_CUT segments off the tail instead of adding one
@@ -160,7 +168,8 @@ extern uint8_t food_x, food_y;
 #define GEM_RARE 1
 #define GEM_SLOW 2
 #define GEM_SHRINK 3
-extern uint8_t food_kind, gem_count, slow_timer;
+extern uint8_t food_kind, gem_count;
+extern uint16_t slow_timer;  // frames left at half speed (a green gem)
 extern uint16_t gem_timer;
 extern uint8_t step_delay;   // frames between moves (fewer as it eats)
 extern uint8_t paused;

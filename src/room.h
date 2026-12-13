@@ -45,6 +45,14 @@
 #define T_PLATE_WARN (SCENE_TILES + 64)
 #define T_SPIKE_D (SCENE_TILES + 65)     // spikes out over the floor, from the back wall (flip Y: the near wall)
 #define T_SPIKE_R (SCENE_TILES + 66)     // ... from the left wall (flip X: the right)
+#define T_POT (SCENE_TILES + 67)         // a pot, 16x16: TL TR BL BR
+// Pots share a palette (all eight are taken): the placeholder's clay bricks, or
+// with the packs the switches' stone (so they glow too once the room's solved).
+#ifdef ART_PACK
+#define PLAY_PAL_POT PLAY_PAL_MARK
+#else
+#define PLAY_PAL_POT PLAY_PAL_WALL
+#endif
 // Tiles only the pack art draws (ART_PACK; tools/pack-art.mjs): the floor's
 // border and finer walls. T_P(W_TOP_A) is the back wall's top, and so on.
 #define T_P(name) (SCENE_TILES + BOARD_##name)

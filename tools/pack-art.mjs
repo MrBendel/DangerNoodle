@@ -56,6 +56,14 @@ export const NOODLE_HEAD = {
   tiles: { HEAD_TL: headQ(0, 0), HEAD_BL: headQ(0, 1), HEAD_TR: headQ(1, 0), HEAD_BR: headQ(1, 1) },
 };
 
+// Pots: the stone-grey vase from the Break Update (16x16, its first frame), in
+// the switches' palette (src/room.h, PLAY_PAL_POT).
+const VASE = sheet('Break Update/All Vase Shine 16x16.png');
+// Its five greys, by the switches' colors they become (nearest would lose it in
+// the floor): the shine, the face, the outline.
+const VASE_MATCH = [[], [[146, 161, 185]], [[113, 127, 156], [66, 76, 110]], [[42, 47, 78], [26, 25, 50]]];
+const vaseQ = (k) => ({ sheet: VASE, x: (k & 1) * 8, y: 32 + (k >> 1) * 8, pal: 'mark', match: VASE_MATCH });
+
 // Food: the small blue gem in the items sheet (row 10, column 4).
 const GEM = { sheet: sheet('New Items [Update]/16x16 Items Black outline Pack v1.png'), x: 68, y: 164, pal: 'food' };
 
@@ -119,6 +127,7 @@ export const DUNGEON = {
     PLATE_WARN: { sheet: sheet('Set 3.0.png'), x: 0, y: 0, pal: 'spike', overlay: { x: 1, y: 5, rows: ['333333', '333333'] } },
     SPIKE_D: { sheet: sheet('Set 3.0.png'), x: 48, y: 0, pal: 'spike' },
     SPIKE_R: { sheet: sheet('Set 3.0.png'), x: 48, y: 0, pal: 'spike' },
+    POT_TL: vaseQ(0), POT_TR: vaseQ(1), POT_BL: vaseQ(2), POT_BR: vaseQ(3),
     FOOD: GEM,
     // ... spinning: squashed (tools/tile-art.mjs, squash).
     ...Object.fromEntries(SPIN_WIDTHS.map((w, i) => [`FOOD_SPIN_${i + 1}`, { ...GEM, squash: w }])),

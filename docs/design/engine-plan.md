@@ -151,6 +151,23 @@ engine. Proposals, not decisions: change freely.
   to half speed for 5 s (not the noodle); gold takes 3 segments off the tail
   instead of adding one (never below 3 long; it isn't a hit). One food at a
   time, so a special just recolors the food palette.
+- **Gems are earned (2026-12-12, replacing food that appears on its own):** like
+  Zelda's rupees, but more generous, since length is what the puzzles need. A
+  killed enemy leaves 2 gems in its block (it's no longer swallowed: it goes up
+  in a puff), and pots (16x16, solid like a wall; bite one to smash it) leave 2.
+  Up to 8 gems lie on the floor at once, all one kind: the fifth gem dropped
+  since the last special, onto a bare floor, makes them special; the last one
+  eaten turns them blue again. Pots are back every visit, so you can farm a room
+  by leaving and coming back. A room that needs you longer than you are (and
+  isn't solved) sends a beetle in every 3 s (the first after 1.5 s) into a free
+  enemy slot, on a block away from the head, until you're long enough; ones that
+  came in later don't hold the door shut. Rooms: pots in the entrance, THE S,
+  THE RING, FOUR CORNERS, HEAD AND TAIL and five in the treasure room; a beetle
+  each in TWO BUTTONS and IN ORDER; FOUR CORNERS starts at 6 (needs 10) and HEAD
+  AND TAIL at 5 (needs 8), so you earn the rest. Pot art: Dungeon Gathering's
+  Break Update vase, in the switches' palette (all eight are taken), so it
+  glows gold with them in a solved room; the placeholder's is a clay pot in the
+  walls' colors.
 - **Hazards (2026-11-14):** a hit (spikes, a blade, a beetle's bite) knocks one
   piece off the tail, wherever it lands, even on the head. The noodle flashes
   (white, red, its own colors: its palettes written straight to the screen's) and

@@ -177,10 +177,13 @@ function packTiles(a) {
         const i = (sy * img.width + sx) * 4;
         let best = 0, bestD = Infinity;
         if (img.rgba[i + 3] >= 128) {
-          pal.forEach(([r, g, b], k) => {
+          // Matched against the tile's own source colors if it gives them
+          // (match: a list per palette index), else the palette's.
+          const against = t0.match ?? pal.map((c) => [c]);
+          against.forEach((cs, k) => cs.forEach(([r, g, b]) => {
             const d = (img.rgba[i] - r) ** 2 + (img.rgba[i + 1] - g) ** 2 + (img.rgba[i + 2] - b) ** 2;
             if (d < bestD) [best, bestD] = [k, d];
-          });
+          }));
         }
         const o = t0.overlay;
         const c = o && o.rows[sy - o.y]?.[sx - o.x];

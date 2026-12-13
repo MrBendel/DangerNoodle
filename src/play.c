@@ -3,7 +3,8 @@
 // inside a room's walls, over a floor of 16x16 blocks (game.h: the two grids),
 // and the camera follows it round rooms bigger than the screen. The d-pad
 // turns it (two turns can be queued between moves; straight back makes a
-// hairpin), and food makes it longer and a little faster. Running into a wall,
+// hairpin), and gems make it longer and a little faster: killed enemies and
+// smashed pots drop them, and a room that needs it longer sends enemies in. Running into a wall,
 // its own body, an armored beetle or a closed door parks it: it waits until a
 // turn leads somewhere open. Only a park with no way out, or a hit with no
 // tail left to lose, is a crash, and the room starts again. START pauses and
@@ -80,7 +81,10 @@ static const uint8_t gem_pick[4] = {GEM_RARE, GEM_SLOW, GEM_SHRINK, GEM_SLOW};
 #define SKULL_SHAKE 60    // it shakes in place this long before it gets up again
 #define SKULL_RISE 12     // ... the last of them getting up
 #define POOF_STEP 6       // frames each of the puff's three frames shows
-#define EAT_GROW 3        // segments a beetle (or a skeleton) is worth
+#define ENEMY_DROP 2      // gems a killed enemy leaves
+#define POT_DROP 2        // ... and a smashed pot
+#define SPAWN_FIRST 90    // frames into a room before an enemy comes (if it's needed)
+#define SPAWN_EVERY 180   // ... then one this often, while there's room for it
 #define EAT_SCORE 5
 // Hazards (game.h).
 #define SPIKE_PERIOD 180  // frames: each run fires once a period
@@ -98,8 +102,11 @@ uint16_t test_seed;
 uint16_t score, best_score;
 uint8_t noodle_len, noodle_dir, noodle_prev_dir;
 uint8_t head_x, head_y;
-uint8_t food_x, food_y;
-uint8_t food_kind, gem_count, slow_timer;
+uint8_t gem_x[GEM_MAX], gem_y[GEM_MAX];
+uint8_t pot_on[POT_MAX];
+uint8_t spawn_timer;  // to the next enemy coming in (rooms that need you longer)
+uint8_t food_kind, gem_count;
+uint16_t slow_timer;
 uint16_t gem_timer;
 uint8_t step_delay, step_timer;
 uint8_t paused;
@@ -298,6 +305,20 @@ static void sw_redraw(uint8_t i) {
 static uint8_t enemy_at(uint8_t x, uint8_t y) {
     for (uint8_t i = 0; i < ENEMY_MAX; i++)
         if (en_state[i] && (uint8_t)(x - en_cx[i]) < 2 && (uint8_t)(y - en_cy[i]) < 2) return i + 1;
+    return 0;
+}
+
+// The gem at cell (x, y), as its index + 1 (0: none).
+static uint8_t gem_at(uint8_t x, uint8_t y) {
+    for (uint8_t i = 0; i < GEM_MAX; i++)
+        if (gem_x[i] == x && gem_y[i] == y) return i + 1;
+    return 0;
+}
+
+// The pot (still whole) covering cell (x, y), as its index + 1 (0: none).
+static uint8_t pot_at(uint8_t x, uint8_t y) {
+    for (uint8_t i = 0; i < pot_count; i++)
+        if (pot_on[i] && (uint8_t)(x - pot_cx[i]) < 2 && (uint8_t)(y - pot_cy[i]) < 2) return i + 1;
     return 0;
 }
 
@@ -594,34 +615,31 @@ static void gem_update(void) {
     pal_dirty = 1;
 }
 
-// Food on a free cell (not the body, a switch, a beetle or the key): a few
-// random tries, then the first free cell. None in a room that has no food.
-// later: leave its tile to the room's drawing (room_cell) instead of queueing it.
-static void place_food(uint8_t later) {
-    uint8_t x, y, tries = 64;
-    food_x = food_y = 0xFF;
-    if (!room_food) return;
-    do {
-        x = rand() & 31;
-        y = rand() & 31;
-        if (OPEN(x, y) && !occupied[CELL(x, y)] && !enemy_at(x, y) && (x != key_x || y != key_y)) goto found;
-    } while (--tries);
-    for (y = ROOM_Y0; y <= room_y1; y++)
-        for (x = ROOM_X0; x <= room_x1; x++)
-            if (!occupied[CELL(x, y)] && !enemy_at(x, y) && (x != key_x || y != key_y)) goto found;
-    return;  // the board is full
-found:
-    food_x = x;
-    food_y = y;
-    if (!later) put(x, y, T_FOOD, PLAY_PAL_FOOD);
-    // A room's first is blue; after that, every GEM_EVERY-th is special.
-    uint8_t kind = GEM_BLUE;
-    if (later) gem_count = 0;
-    else if (++gem_count == GEM_EVERY) {
-        gem_count = 0;
-        kind = gem_pick[DIV_REG & 3];
+// Gems dropped in the 16x16 block at cell (cx, cy): up to n, on its cells that
+// are bare floor (not the body, a switch, a pot, the key or another gem). If the
+// floor had none and enough have dropped since the last special, they're special.
+static const uint8_t drop_order[4] = {0, 3, 1, 2};  // TL, BR, TR, BL
+static void drop_gems(uint8_t cx, uint8_t cy, uint8_t n) {
+    uint8_t none = 1;
+    for (uint8_t i = 0; i < GEM_MAX; i++)
+        if (gem_x[i] != 0xFF) none = 0;
+    for (uint8_t k = 0; k < 4 && n; k++) {
+        uint8_t q = drop_order[k], x = cx + (q & 1), y = cy + (q >> 1);
+        if (!OPEN(x, y) || occupied[CELL(x, y)] || gem_at(x, y) || pot_at(x, y) || (x == key_x && y == key_y)) continue;
+        for (uint8_t i = 0; i < GEM_MAX; i++) {
+            if (gem_x[i] != 0xFF) continue;
+            gem_x[i] = x;
+            gem_y[i] = y;
+            put(x, y, T_FOOD, PLAY_PAL_FOOD);
+            n--;
+            gem_count++;
+            break;
+        }
     }
-    food_set(kind, !later);
+    if (none && gem_count >= GEM_EVERY) {
+        gem_count = 0;
+        food_set(gem_pick[DIV_REG & 3], 1);
+    }
 }
 
 // Spike run i's k-th open cell, beside its plate: in sp_x, sp_y.
@@ -742,7 +760,12 @@ static void room_begin(void) {
     move_dir = noodle_dir;
     for (uint8_t i = body_i - noodle_len + 1; i != (uint8_t)(body_i + 1); i++)
         occupied[CELL(body_x[i], body_y[i])] |= OCC_BODY;
-    place_food(1);
+    memset(gem_x, 0xFF, sizeof(gem_x));
+    memset(gem_y, 0xFF, sizeof(gem_y));
+    memset(pot_on, 1, sizeof(pot_on));
+    gem_count = 0;
+    food_set(GEM_BLUE, 0);
+    spawn_timer = SPAWN_FIRST;
     room_name(room_id, room_title);
     hud_note = room_id == ROOM_GOAL ? "DUNGEON CLEAR!" : room_title;
     name_timer = NAME_FRAMES;
@@ -809,9 +832,9 @@ static void next_to(uint8_t x, uint8_t y, uint8_t d) {
 }
 #define ahead(d) next_to(head_x, head_y, d)
 
-// The head can go to (x, y): open floor, not the body, not an armored beetle.
+// The head can go to (x, y): open floor, not the body, a pot or an armored enemy.
 static uint8_t free_cell(uint8_t x, uint8_t y) {
-    if (!OPEN(x, y) || (occupied[CELL(x, y)] & OCC_BODY) || blade_at(x, y)) return 0;
+    if (!OPEN(x, y) || (occupied[CELL(x, y)] & OCC_BODY) || blade_at(x, y) || pot_at(x, y)) return 0;
     uint8_t e = enemy_at(x, y);
     return !e || en_state[e - 1] == EN_CRACKED;
 }
@@ -975,7 +998,22 @@ static uint8_t body_hit(uint8_t run) {
 // (a skeleton falls apart, its skull hopping off); a cracked one is swallowed
 // (a skull goes up in a puff). chomp_timer counts down
 // from CHOMP_COOL.
-static void eat_enemy(uint8_t i);
+static void kill_enemy(uint8_t i);
+// The puff (POOF_STEP frames each of three) over the 16x16 block at cell (cx, cy).
+static void poof_at(uint8_t cx, uint8_t cy) {
+    poof_timer = 3 * POOF_STEP;
+    poof_x = cx << 3;
+    poof_y = cy << 3;
+}
+// A pot smashed: a puff, and gems where it stood.
+static void smash_pot(uint8_t i) {
+    uint8_t x = pot_cx[i], y = pot_cy[i];
+    pot_on[i] = 0;
+    drop_gems(x, y, POT_DROP);
+    for (uint8_t k = 0; k < 4; k++) put_floor(x + (k & 1), y + (k >> 1));
+    poof_at(x, y);
+    sfx_play(SFX_CRACK);
+}
 static void chomp(void) {
     if (chomp_timer) return;
     chomp_timer = CHOMP_COOL;
@@ -987,11 +1025,16 @@ static void chomp(void) {
             case DIR_UP: y--; break;
             default: y++; break;
         }
-        uint8_t e = enemy_at(x, y);
+        uint8_t e = pot_at(x, y);
+        if (e) {
+            smash_pot(e - 1);
+            return;
+        }
+        e = enemy_at(x, y);
         if (!e) continue;
         e--;
         if (en_state[e] == EN_CRACKED) {
-            eat_enemy(e);
+            kill_enemy(e);
         } else {
             en_state[e] = EN_CRACKED;
             en_timer[e] = CRACK_FRAMES;
@@ -1014,14 +1057,12 @@ static void take_key(void) {
     note("GOT A KEY");
 }
 
-static void eat_enemy(uint8_t i) {
+// Killed (bitten when cracked, or run into): it goes up in a puff and leaves
+// gems.
+static void kill_enemy(uint8_t i) {
     en_state[i] = EN_NONE;
-    if (en_kind[i] == EK_SKELETON) {  // its skull goes up in a puff
-        poof_timer = 3 * POOF_STEP;
-        poof_x = en_cx[i] << 3;
-        poof_y = en_cy[i] << 3;
-    }
-    gulp(EAT_GROW);
+    poof_at(en_cx[i], en_cy[i]);
+    drop_gems(en_cx[i], en_cy[i], ENEMY_DROP);
     score += EAT_SCORE;
     if (score > best_score) best_score = score;
     sfx_play(SFX_EAT);
@@ -1055,7 +1096,7 @@ static void step(void) {
     }
     ahead(noodle_dir);
     uint8_t x = ahead_x, y = ahead_y;
-    uint8_t ate = x == food_x && y == food_y;
+    uint8_t ate = gem_at(x, y);
     // A door in the wall: open, a way out; shut or locked, it parks the noodle
     // (a key opens a locked one).
     uint8_t side = OPEN(x, y) ? 0xFF : door_at(x, y);
@@ -1071,7 +1112,7 @@ static void step(void) {
     // gets out of the way (a growing tail would block it for good).
     if (x == body_x[tail] && y == body_y[tail]) grows = 0;
     if (!grows) occupied[CELL(body_x[tail], body_y[tail])] &= ~OCC_BODY;
-    if (hazard || (!door && (!OPEN(x, y) || (occupied[CELL(x, y)] & OCC_BODY) || (e && en_state[e - 1] != EN_CRACKED)))) {
+    if (hazard || (!door && (!OPEN(x, y) || (occupied[CELL(x, y)] & OCC_BODY) || pot_at(x, y) || (e && en_state[e - 1] != EN_CRACKED)))) {
         if (!grows) occupied[CELL(body_x[tail], body_y[tail])] |= OCC_BODY;
         if (ds == DS_LOCKED && keys) {
             keys--;
@@ -1096,7 +1137,6 @@ static void step(void) {
     // The new head's cell, ahead of time: a 2-long noodle's tail looks at it.
     body_x[(uint8_t)(body_i + 1)] = x;
     body_y[(uint8_t)(body_i + 1)] = y;
-    if (e) eat_enemy(e - 1);  // cracked: the head swallows it
     // The old head cell joins the body: a tube from where the head came in to
     // where it goes now.
     uint8_t tile = piece(move_dir ^ 1, noodle_dir);
@@ -1129,9 +1169,11 @@ static void step(void) {
     occupied[CELL(x, y)] |= OCC_BODY;
     cover_in(x, y);
     slide_k = 0;
+    if (e) kill_enemy(e - 1);  // cracked: the head finishes it
     if (key_shown && x == key_x && y == key_y) take_key();
     if (ate) {
-        // Food is worth room_food segments, down the body to the tail.
+        gem_x[ate - 1] = gem_y[ate - 1] = 0xFF;
+        // A gem is worth room_food segments, down the body to the tail.
         uint8_t n = room_food;
         score++;
         switch (food_kind) {
@@ -1165,7 +1207,11 @@ static void step(void) {
             if (step_delay > MIN_DELAY) step_delay--;
         }
         sfx_play(SFX_EAT);
-        place_food(0);
+        // The last one on the floor: the next are blue again.
+        uint8_t any = 0;
+        for (uint8_t i = 0; i < GEM_MAX; i++)
+            if (gem_x[i] != 0xFF) any = 1;
+        if (!any && food_kind) food_set(GEM_BLUE, 1);
     }
     if (grows) hud_score();
     if (door) {
@@ -1314,10 +1360,10 @@ static uint8_t switches_update(void) {
     return all;
 }
 
-// A beetle can step to the block at cell (x, y): inside the room, not on the
-// body or the other beetle.
+// An enemy can step to the block at cell (x, y): inside the room, not on the
+// body, a pot or the other enemy.
 static uint8_t enemy_can_go(uint8_t i, uint8_t x, uint8_t y) {
-    if (x < ROOM_X0 || x + 1 > room_x1 || y < ROOM_Y0 || y + 1 > room_y1) return 0;
+    if (x < ROOM_X0 || x + 1 > room_x1 || y < ROOM_Y0 || y + 1 > room_y1 || pot_at(x, y)) return 0;
     for (uint8_t k = 0; k < 4; k++)
         if (occupied[CELL(x + (k & 1), y + (k >> 1))] & OCC_BODY) return 0;
     for (uint8_t j = 0; j < ENEMY_MAX; j++)
@@ -1375,15 +1421,50 @@ static void bone_throw(uint8_t i) {
     bn_y[i] = (en_cy[i] << 3) + (d == DIR_DOWN ? 8 : d == DIR_UP ? -8 : 0);
 }
 
+// A room that needs you longer than you are (and isn't solved) sends enemies
+// in to be killed for their gems: a beetle every SPAWN_EVERY frames, in a free
+// slot (the room's own enemies keep theirs), on a free block away from the
+// head, with a puff.
+static void spawn_update(void) {
+    if (door_open || noodle_len + grow_pending + gulp_total() >= room_need) {
+        spawn_timer = SPAWN_FIRST;
+        return;
+    }
+    if (--spawn_timer) return;
+    spawn_timer = SPAWN_EVERY;
+    uint8_t i = en_count;
+    while (i < ENEMY_MAX && en_state[i]) i++;
+    if (i >= ENEMY_MAX) return;
+    for (uint8_t tries = 0; tries < 16; tries++) {
+        uint8_t bx = rand() & 15, by = rand() & 15;
+        if (bx >= room_bw || by >= room_bh) continue;
+        uint8_t x = ROOM_X0 + (bx << 1), y = ROOM_Y0 + (by << 1);
+        if ((uint8_t)(x - head_x + 5) < 11 && (uint8_t)(y - head_y + 5) < 11) continue;  // too close
+        if (!enemy_can_go(i, x, y)) continue;
+        en_kind[i] = EK_BEETLE;
+        en_cx[i] = x;
+        en_cy[i] = y;
+        en_state[i] = EN_ARMORED;
+        en_timer[i] = ENEMY_BEAT;
+        en_bite[i] = BITE_EVERY;
+        en_held[i] = en_k[i] = en_step[i] = 0;
+        en_bx[i] = en_by[i] = 0;
+        en_throw[i] = 0;
+        poof_at(x, y);
+        sfx_play(SFX_CRACK);
+        return;
+    }
+}
+
 // Every frame, on their own clock: beetles wander a block at a time, bite
 // what's next to them, and harden again if not eaten in time; a bitten
 // skeleton's skull hops about, then gets up again. Returns the
-// number left.
+// number of the room's own left (ones that came in later don't hold the door).
 static uint8_t enemies_update(void) {
     uint8_t left = 0;
     for (uint8_t i = 0; i < ENEMY_MAX; i++) {
         if (!en_state[i]) continue;
-        left++;
+        if (i < en_count) left++;
         if (en_k[i] < 255) en_k[i]++;
         if (en_state[i] == EN_CRACKED) {
             if (!--en_timer[i]) {
@@ -1683,6 +1764,7 @@ void play_update(void) BANKED {
     if (slow_timer) slow_timer--;
     if (!(slow_timer & 1)) {
         left = enemies_update();
+        spawn_update();
         spikes_update();
         blades_update();
         if (!dead_timer) bones_update();

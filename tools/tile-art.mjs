@@ -398,6 +398,26 @@ const PACK_ONLY = {
   W_NEAR_OUT: wallCap, W_NEAR_CORNER: wallCorner, W_NEAR_A: wallBottom, W_NEAR_B: wallBottom,
 };
 
+// A pot (16x16): bite it to smash it, and it leaves gems. In the walls' colors:
+// 1 light, 2 clay, 3 dark.
+const pot = [
+  '................',
+  '.....333333.....',
+  '....31111113....',
+  '.....322223.....',
+  '......3223......',
+  '....33222233....',
+  '..332111122233..',
+  '.32111111222223.',
+  '.31111112222223.',
+  '.31111122222223.',
+  '.32111222222223.',
+  '.32222222222223.',
+  '..322222222223..',
+  '...3322222233...',
+  '.....333333.....',
+  '................',
+];
 export const BOARD_TILES = [
   ...quarters(grass, 'grass'),  // T_GRASS: 4 tiles
   wallCap, wallEdge, wallFace, wallBottom, wallCorner,  // T_WALL_CAP ... T_WALL_CORNER
@@ -411,6 +431,7 @@ export const BOARD_TILES = [
   key,                              // T_KEY
   mapRoom, mapHere, mapDoorH, mapDoorV, mapShutH, mapShutV,  // T_MAP_ROOM ...
   plate, plateWarn, spikeDown, transpose(spikeDown),  // T_PLATE, T_PLATE_WARN, T_SPIKE_D, T_SPIKE_R
+  ...quarters(pot, 'pot'),  // T_POT: TL TR BL BR
 ];
 const PACK_FIRST = BOARD_TILES.length;
 BOARD_TILES.push(...Object.values(PACK_ONLY));
@@ -423,12 +444,14 @@ const SPIN_NAMES = SPIN_WIDTHS.map((_, i) => `FOOD_SPIN_${i + 1}`);
 // pack-only ones are also #defined in build/gen/board.h as BOARD_<name>.
 const BUTTON_FIRST = BOARD_TILES.indexOf(doorOpen) + 1;
 const PLATE_AT = BOARD_TILES.indexOf(plate);
+const POT_AT = PLATE_AT + 4;
 export const BOARD_NAMES = {
   GRASS_TL: 0, GRASS_TR: 1, GRASS_BL: 2, GRASS_BR: 3, FOOD: BOARD_TILES.indexOf(food),
   DOOR_SHUT: BOARD_TILES.indexOf(doorShut), DOOR_OPEN: BOARD_TILES.indexOf(doorOpen), DOOR_LOCK: BOARD_TILES.indexOf(doorLock),
   // BUTTON_<glyph>_<quarter>: BUTTON_PLAIN_TL ... BUTTON_TIMED_BR
   ...Object.fromEntries(Object.keys(glyphs).flatMap((g, i) => ['TL', 'TR', 'BL', 'BR'].map((q, k) => [`BUTTON_${g.toUpperCase()}_${q}`, BUTTON_FIRST + i * 4 + k]))),
   PLATE: PLATE_AT, PLATE_WARN: PLATE_AT + 1, SPIKE_D: PLATE_AT + 2, SPIKE_R: PLATE_AT + 3,
+  POT_TL: POT_AT, POT_TR: POT_AT + 1, POT_BL: POT_AT + 2, POT_BR: POT_AT + 3,
   ...Object.fromEntries(Object.keys(PACK_ONLY).map((k, i) => [k, PACK_FIRST + i])),
   ...Object.fromEntries(SPIN_NAMES.map((k, i) => [k, SPIN_FIRST + i])),
 };

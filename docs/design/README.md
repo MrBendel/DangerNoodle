@@ -61,6 +61,10 @@ enemy with your body took too much length and patience.)
   you the enemy's element.
 - **Enemy attacks:** on a fixed real-time clock, not tied to your movement. An attack next
   to you bites off a segment, so boosting can land a bite before the next attack does.
+- **Gems are earned (2026-12-12):** nothing hands out food. Killing enemies and
+  smashing pots drops gems, more generously than Zelda (length is what the
+  puzzles need), and a room that needs you longer keeps sending enemies until
+  you are.
 - **Thrown food:** some enemies throw food at you, and eating it grows you. Bites take
   length away and thrown food gives it back, so length (your health in a room) rises and
   falls all through a fight instead of only going down. Throws are not random: the game

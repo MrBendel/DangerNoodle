@@ -22,7 +22,7 @@
 // (bx, by); O_BEETLE then its block; O_SKELETON then its block; O_KEY then its cell; O_SPIKES then its
 // wall (DIR_*), first cell along it, length and phase (frames into the spike
 // clock, < SPIKE_PERIOD); O_BLADE then its block (a trap); O_PATROL then its
-// block, its way (DIR_*) and how many blocks it goes; O_END. Block (bx, by) is
+// block, its way (DIR_*) and how many blocks it goes; O_POT then its block; O_END. Block (bx, by) is
 // cells (2 + 2bx, 2 + 2by): game.h. A puzzle room's key appears when it's
 // solved.
 #define O_END 0
@@ -34,6 +34,7 @@
 #define O_SPIKES 5
 #define O_BLADE 6
 #define O_PATROL 7
+#define O_POT 9
 typedef struct {
     uint8_t bw, bh;               // blocks
     uint8_t start_x, start_y;     // the head's cell, on a new game (heading right)
@@ -44,15 +45,23 @@ typedef struct {
     const char *name;
 } Room;
 
-static const uint8_t empty[] = {O_END};
-static const uint8_t s_curve[] = {O_STONES, 11, 12, 3, 13, 3, 14, 3, 12, 4, 12, 5, 13, 5, 14, 5, 14, 6, 12, 7, 13, 7, 14, 7, O_END};
-static const uint8_t ring[] = {O_STONES, 8, 12, 4, 13, 4, 14, 4, 12, 5, 14, 5, 12, 6, 13, 6, 14, 6, O_END};
-static const uint8_t two_buttons[] = {O_BUTTON, SW_LATCH, 1, 1, O_BUTTON, SW_LATCH, 6, 5, O_END};
-static const uint8_t four_corners[] = {O_BUTTON, 0, 2, 2, O_BUTTON, 0, 4, 2, O_BUTTON, 0, 2, 4, O_BUTTON, 0, 4, 4, O_END};
+// Gems come only from killing enemies and smashing pots, so rooms have pots
+// (back each visit), and a room that needs you longer than you come in sends
+// beetles in until you are (src/play.c, spawn_update).
+static const uint8_t entrance[] = {O_POT, 0, 0, O_POT, 0, 6, O_POT, 7, 6, O_END};
+static const uint8_t treasure[] = {O_POT, 1, 1, O_POT, 6, 1, O_POT, 3, 0, O_POT, 1, 5, O_POT, 6, 5, O_END};
+static const uint8_t s_curve[] = {O_STONES, 11, 12, 3, 13, 3, 14, 3, 12, 4, 12, 5, 13, 5, 14, 5, 14, 6, 12, 7, 13, 7, 14, 7,
+    O_POT, 0, 0, O_POT, 0, 6, O_POT, 7, 6, O_END};
+static const uint8_t ring[] = {O_STONES, 8, 12, 4, 13, 4, 14, 4, 12, 5, 14, 5, 12, 6, 13, 6, 14, 6,
+    O_POT, 0, 0, O_POT, 13, 0, O_POT, 0, 11, O_POT, 4, 6, O_POT, 12, 7, O_END};
+static const uint8_t two_buttons[] = {O_BUTTON, SW_LATCH, 1, 1, O_BUTTON, SW_LATCH, 6, 5, O_BEETLE, 4, 3, O_END};
+static const uint8_t four_corners[] = {O_BUTTON, 0, 2, 2, O_BUTTON, 0, 4, 2, O_BUTTON, 0, 2, 4, O_BUTTON, 0, 4, 4,
+    O_POT, 0, 0, O_POT, 7, 0, O_END};
 static const uint8_t heavy[] = {O_BUTTON, SW_LATCH | SW_HEAVY, 2, 1, O_BUTTON, SW_LATCH | SW_HEAVY, 5, 4, O_KEY, 9, 10, O_END};
 static const uint8_t quick[] = {O_BUTTON, SW_TIMED, 1, 1, O_BUTTON, SW_TIMED, 3, 3, O_BUTTON, SW_TIMED, 5, 5, O_END};
-static const uint8_t in_order[] = {O_BUTTON, SW_ORDER(1), 5, 1, O_BUTTON, SW_ORDER(2), 1, 4, O_BUTTON, SW_ORDER(3), 5, 5, O_END};
-static const uint8_t head_tail[] = {O_BUTTON, SW_TAIL, 2, 3, O_BUTTON, SW_HEAD, 6, 3, O_END};
+static const uint8_t in_order[] = {O_BUTTON, SW_ORDER(1), 5, 1, O_BUTTON, SW_ORDER(2), 1, 4, O_BUTTON, SW_ORDER(3), 5, 5,
+    O_BEETLE, 3, 2, O_END};
+static const uint8_t head_tail[] = {O_BUTTON, SW_TAIL, 2, 3, O_BUTTON, SW_HEAD, 6, 3, O_POT, 0, 0, O_POT, 7, 0, O_POT, 7, 6, O_END};
 static const uint8_t beetle[] = {O_BEETLE, 5, 2, O_END};
 static const uint8_t guard[] = {O_BEETLE, 3, 1, O_BUTTON, SW_LATCH | SW_HEAVY, 6, 5, O_END};
 // A trap watches the east side; below, a pair of blades sweeps a row back and
@@ -78,18 +87,18 @@ static const uint8_t spikes[] = {
 //                 SPIKE WALLS     BLADE TRAPS     BONE THROWERS
 // (the hazards: down from the entrance, a side trip.)
 static const Room rooms[ROOM_COUNT] = {
-    {8, 7, 7, 6, 3, 3, 1, 2, 2, {D_LOCK, D_OPEN, D_THEIRS, D_OPEN}, empty, "ENTRANCE"},
+    {8, 7, 7, 6, 3, 3, 1, 2, 2, {D_LOCK, D_OPEN, D_THEIRS, D_OPEN}, entrance, "ENTRANCE"},
     {8, 7, 7, 8, 3, 3, 1, 1, 2, {D_OPEN, D_MINE, D_WALL, D_WALL}, two_buttons, "TWO BUTTONS"},
     {8, 7, 6, 14, 3, 3, 1, 0, 2, {D_THEIRS, D_WALL, D_MINE, D_WALL}, quick, "QUICK STEPS"},
     {8, 7, 7, 8, 3, 11, 1, 0, 1, {D_MINE, D_WALL, D_WALL, D_THEIRS}, s_curve, "THE S"},
-    {8, 7, 5, 14, 10, 10, 2, 1, 1, {D_WALL, D_THEIRS, D_MINE, D_WALL}, four_corners, "FOUR CORNERS"},
+    {8, 7, 5, 14, 6, 10, 2, 1, 1, {D_WALL, D_THEIRS, D_MINE, D_WALL}, four_corners, "FOUR CORNERS"},
     {8, 7, 7, 8, 3, 3, 2, 1, 0, {D_MINE, D_OPEN, D_WALL, D_THEIRS}, beetle, "BITE A BEETLE"},
     {14, 12, 7, 8, 3, 8, 1, 0, 0, {D_OPEN, D_WALL, D_WALL, D_WALL}, ring, "THE RING"},
     {8, 7, 7, 13, 4, 4, 2, 2, 0, {D_MINE, D_THEIRS, D_WALL, D_WALL}, guard, "BEETLE GUARD"},
-    {8, 7, 5, 12, 8, 8, 0, 3, 0, {D_WALL, D_THEIRS, D_WALL, D_MINE}, head_tail, "HEAD AND TAIL"},
+    {8, 7, 5, 12, 5, 8, 1, 3, 0, {D_WALL, D_THEIRS, D_WALL, D_MINE}, head_tail, "HEAD AND TAIL"},
     {8, 7, 7, 8, 3, 3, 1, 3, 1, {D_WALL, D_MINE, D_THEIRS, D_WALL}, in_order, "IN ORDER"},
     {8, 7, 7, 8, 4, 4, 1, 2, 1, {D_THEIRS, D_WALL, D_WALL, D_MINE}, heavy, "HEAVY BUTTONS"},
-    {8, 7, 7, 8, 3, 3, 2, 3, 2, {D_WALL, D_LOCK, D_WALL, D_WALL}, empty, "TREASURE"},
+    {8, 7, 7, 8, 3, 3, 2, 3, 2, {D_WALL, D_LOCK, D_WALL, D_WALL}, treasure, "TREASURE"},
     {8, 7, 7, 8, 3, 3, 1, 2, 3, {D_MINE, D_MINE, D_OPEN, D_WALL}, blades, "BLADE TRAPS"},
     {8, 7, 7, 8, 3, 3, 1, 1, 3, {D_THEIRS, D_WALL, D_WALL, D_WALL}, spikes, "SPIKE WALLS"},
     {8, 7, 7, 8, 3, 3, 2, 3, 3, {D_WALL, D_THEIRS, D_WALL, D_WALL}, bones, "BONE THROWERS"},
@@ -107,6 +116,7 @@ uint8_t door_x, door_y;
 uint8_t en_count;
 uint8_t en_cx[ENEMY_MAX], en_cy[ENEMY_MAX], en_kind[ENEMY_MAX];
 uint8_t key_x, key_y, key_shown;
+uint8_t pot_count, pot_cx[POT_MAX], pot_cy[POT_MAX];
 uint8_t spk_count;
 uint8_t spk_side[SPIKE_MAX], spk_from[SPIKE_MAX], spk_n[SPIKE_MAX], spk_phase[SPIKE_MAX];
 uint8_t spk_state[SPIKE_MAX];
@@ -227,7 +237,7 @@ void room_load(void) BANKED {
     // Its switches, enemies and key.
     const uint8_t *o = r->objects;
     uint8_t cells = 0;
-    sw_count = en_count = spk_count = bl_count = 0;
+    sw_count = en_count = spk_count = bl_count = pot_count = 0;
     key_x = key_y = 0xFF;
     for (;;) {
         uint8_t kind = *o++;
@@ -252,6 +262,13 @@ void room_load(void) BANKED {
                 bl_len[i] = o[1] << 4;
                 o += 2;
             }
+            continue;
+        }
+        if (kind == O_POT) {
+            pot_cx[pot_count] = ROOM_X0 + (o[0] << 1);
+            pot_cy[pot_count] = ROOM_Y0 + (o[1] << 1);
+            pot_count++;
+            o += 2;
             continue;
         }
         if (kind == O_KEY) {
@@ -361,9 +378,18 @@ static uint8_t cell(uint8_t x, uint8_t y) {
         }
     }
     if (x >= ROOM_X0 && x <= room_x1 && y >= ROOM_Y0 && y <= room_y1) {
-        if (x == food_x && y == food_y) {
-            cell_attr = PLAY_PAL_FOOD;
-            return T_FOOD;
+        for (uint8_t i = 0; i < GEM_MAX; i++) {
+            if (x == gem_x[i] && y == gem_y[i]) {
+                cell_attr = PLAY_PAL_FOOD;
+                return T_FOOD;
+            }
+        }
+        for (uint8_t i = 0; i < pot_count; i++) {
+            uint8_t dx = x - pot_cx[i], dy = y - pot_cy[i];
+            if (pot_on[i] && dx < 2 && dy < 2) {
+                cell_attr = PLAY_PAL_POT;
+                return T_POT + dx + (dy << 1);
+            }
         }
         if (key_shown && x == key_x && y == key_y) {
             cell_attr = PLAY_PAL_LIT;

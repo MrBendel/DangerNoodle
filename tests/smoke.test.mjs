@@ -132,16 +132,30 @@ const gulped = (emu) => [0, 1, 2].reduce((n, i) => n + emu.read8(emu.symbols.add
 /** Wait for what it ate to reach the tail and grow there. */
 const digest = (emu) => emu.until((e) => !gulped(e) && !e.v('grow_pending'), 300, 'the tail growing');
 
-test('eating scores, and the tail grows when the lump gets down to it', () => {
+/** Gems on the floor (play.c, gem_x: 0xFF is none). */
+const gems = (emu) => [...Array(8).keys()].filter((i) => emu.read8(emu.symbols.addr('gem_x') + i) !== 0xFF).length;
+/** A gem (slot 0) at cell (x, y). */
+const putGem = (emu, x, y) => {
+  emu.write8(emu.symbols.addr('gem_x'), x);
+  emu.write8(emu.symbols.addr('gem_y'), y);
+  return emu;
+};
+
+test('no gems are handed out: the floor starts bare', () => {
   const emu = startGame();
-  // Put the food right in front of the head.
-  emu.write8(emu.symbols.addr('food_x'), emu.v('head_x') + 1);
-  emu.write8(emu.symbols.addr('food_y'), emu.v('head_y'));
+  assert.equal(gems(emu), 0);
+  moves(emu, 3);
+  assert.equal(gems(emu), 0);
+});
+
+test('eating a gem scores, and the tail grows when the lump gets down to it', () => {
+  const emu = startGame();
+  putGem(emu, emu.v('head_x') + 1, emu.v('head_y'));
   moves(emu);
   assert.equal(emu.v('score', 'u16'), 1);
   assert.equal(emu.v('noodle_len'), 3, 'not yet');
   assert.equal(gulped(emu), emu.v('room_food'), 'on its way down');
-  assert.notDeepEqual([emu.v('food_x'), emu.v('food_y')], [emu.v('head_x'), emu.v('head_y')], 'new food somewhere else');
+  assert.equal(gems(emu), 0, 'none comes back');
   digest(emu);
   assert.equal(emu.v('noodle_len'), 4);
 });
@@ -167,8 +181,7 @@ test('screen: a lump going down a long body', () => {
   digest(emu);
   const len = emu.v('noodle_len');
   moves(emu.tap('DOWN'));  // round a bend
-  emu.write8(emu.symbols.addr('food_x'), emu.v('head_x'));
-  emu.write8(emu.symbols.addr('food_y'), emu.v('head_y') + 1);
+  putGem(emu, emu.v('head_x'), emu.v('head_y') + 1);
   moves(emu);
   assert.equal(gulped(emu), emu.v('room_food'), 'swallowed');
   const k0 = emu.read8(emu.symbols.addr('gl_k'));
@@ -180,17 +193,13 @@ test('screen: a lump going down a long body', () => {
   assert.equal(emu.v('noodle_len'), len + emu.v('room_food'));
 });
 
-/** Eat n times: food put right in front of the head before each move. */
+/** Eat n times: a gem put right in front of the head before each move. */
 function grow(emu, n) {
-  for (let i = 0; i < n; i++) {
-    emu.write8(emu.symbols.addr('food_x'), emu.v('head_x') + 1);
-    emu.write8(emu.symbols.addr('food_y'), emu.v('head_y'));
-    moves(emu);
-  }
+  for (let i = 0; i < n; i++) moves(putGem(emu, emu.v('head_x') + 1, emu.v('head_y')));
   return emu;
 }
 
-// Special gems (src/game.h, GEM_*): the food's kind poked before it's eaten.
+// Special gems (src/game.h, GEM_*): the gems' kind poked before one's eaten.
 const GEM_RARE = 1, GEM_SLOW = 2, GEM_SHRINK = 3;
 /** Put a gem of this kind right in front of the head, and eat it. */
 const eatGem = (emu, kind) => {
@@ -198,11 +207,37 @@ const eatGem = (emu, kind) => {
   return grow(emu, 1);
 };
 
-test('every fifth gem is a special one; it blinks, then turns blue', () => {
-  const emu = grow(startGame(), 4);
-  assert.equal(emu.v('food_kind'), 0, 'four blue ones');
-  grow(emu, 1);
-  assert.notEqual(emu.v('food_kind'), 0, 'the fifth is special');
+// Pots: the entrance's south-east one is the block at cells (16, 14).
+/** From the entrance's start, to (16, 12): the pot 2 cells below the head. */
+const toPot = (emu) => path(emu, [['RIGHT', 9], ['DOWN', 6]]);
+
+test('a bitten pot smashes and leaves gems; they grow the noodle', () => {
+  const emu = toPot(startGame());
+  assert.deepEqual([emu.v('head_x'), emu.v('head_y')], [16, 12]);
+  matchGolden(emu, 'room-pot');
+  emu.tap('A');
+  assert.equal(emu.read8(emu.symbols.addr('pot_on')), 1, 'the others still there');
+  assert.equal(emu.read8(emu.symbols.addr('pot_on') + 2), 0, 'smashed');
+  assert.equal(gems(emu), 2, 'two gems');
+  matchGolden(emu.idle(4), 'room-pot-smashed');
+  moves(emu, 2);  // onto the first
+  assert.equal(gems(emu), 1);
+  assert.equal(emu.v('score', 'u16'), 1);
+});
+
+test('a pot stops the noodle like a wall', () => {
+  const emu = path(startGame(), [['RIGHT', 9], ['DOWN', 7]]);  // (16, 13): the pot next
+  emu.idle(40);
+  assert.deepEqual([emu.v('head_x'), emu.v('head_y')], [16, 13]);
+  assert.equal(emu.v('noodle_parked'), 1, 'parked on the pot');
+  assert.equal(emu.v('dead_timer'), 0);
+});
+
+test('every fifth gem dropped onto a bare floor is special; it blinks, then turns blue', () => {
+  const emu = toPot(startGame());
+  emu.write8(emu.symbols.addr('gem_count'), 3);  // these two make five
+  emu.tap('A');
+  assert.notEqual(emu.v('food_kind'), 0, 'special');
   emu.idle(2);
   matchGolden(emu, 'play-gem-special');
   emu.until((e) => e.v('food_kind') === 0, 400, 'it turning blue');
@@ -221,8 +256,7 @@ test('a gold gem takes segments off the tail', () => {
   digest(emu);
   const len = emu.v('noodle_len');
   emu.write8(emu.symbols.addr('food_kind'), GEM_SHRINK);
-  emu.write8(emu.symbols.addr('food_x'), emu.v('head_x'));
-  emu.write8(emu.symbols.addr('food_y'), emu.v('head_y') + 1);  // below: it's heading down
+  putGem(emu, emu.v('head_x'), emu.v('head_y') + 1);  // below: it's heading down
   moves(emu);
   assert.equal(emu.v('noodle_len'), len - 3, 'three off');
   assert.equal(gulped(emu) + emu.v('grow_pending'), 0, 'and nothing on its way down');
@@ -431,8 +465,20 @@ test('LEFT and RIGHT on the title pick the room to start in', () => {
   matchGolden(emu.idle(2), 'title-room-pick');
 });
 
+/** The room's enemies gone (killed elsewhere): these tests are about its switches. */
+const noEnemies = (emu) => {
+  u8s(emu, 'en_state', 0, 0);
+  u8s(emu, 'en_state', 1, 0);
+  return emu;
+};
+/** Length earned (from gems) before the puzzle: grow out to n. */
+const earn = (emu, n) => {
+  emu.write8(emu.symbols.addr('grow_pending'), n - emu.v('noodle_len'));
+  return emu;
+};
+
 test('two buttons: each stays down once pressed', () => {
-  const emu = path(room(ROOMS.TWO), [['UP', 3], ['LEFT', 2]]);  // (5, 5)
+  const emu = path(noEnemies(room(ROOMS.TWO)), [['UP', 3], ['LEFT', 2]]);  // (5, 5)
   emu.idle(1);
   assert.equal(emu.v('sw_down'), 1);
   path(emu, [['DOWN', 7], ['RIGHT', 9]]);  // (14, 12)
@@ -440,7 +486,7 @@ test('two buttons: each stays down once pressed', () => {
 });
 
 test('four corners: all four held at once', () => {
-  const emu = path(room(ROOMS.CORNERS), [['RIGHT', 2], ['UP', 7], ['RIGHT', 3], ['DOWN', 2]]);
+  const emu = path(earn(room(ROOMS.CORNERS), 10), [['RIGHT', 2], ['UP', 7], ['RIGHT', 3], ['DOWN', 2]]);
   emu.idle(1);
   assert.equal(emu.v('door_open'), 0, 'three of four');
   turn(emu, 'DOWN');  // a U through the four, 10 long
@@ -467,7 +513,7 @@ test('quick steps: timed buttons stay down a while', () => {
 });
 
 test('in order: out of turn they all pop up', () => {
-  const emu = path(room(ROOMS.ORDER), [['RIGHT', 5], ['DOWN', 4]]);  // "3" first
+  const emu = path(noEnemies(room(ROOMS.ORDER)), [['RIGHT', 5], ['DOWN', 4]]);  // "3" first
   emu.idle(1);
   assert.equal(emu.v('sfx_last'), SFX_WRONG);
   assert.equal(emu.v('sw_next'), 1);
@@ -482,7 +528,7 @@ test('in order: out of turn they all pop up', () => {
 });
 
 test('head and tail: the length has to match the gap', () => {
-  const emu = path(room(ROOMS.HEADTAIL), [['UP', 4], ['RIGHT', 8]]);  // head (13, 8): not yet
+  const emu = path(earn(room(ROOMS.HEADTAIL), 8), [['UP', 4], ['RIGHT', 8]]);  // head (13, 8): not yet
   emu.idle(1);
   assert.equal(emu.v('door_open'), 0);
   turn(emu, 'RIGHT');
@@ -513,9 +559,24 @@ test('bite a beetle (A) to crack it, then go into it to eat it', () => {
   assert.equal(emu.v('sfx_last'), SFX_CRACK);
   matchGolden(emu.idle(2), 'room-beetle-bitten');
   moves(emu, 2);  // into it
-  assert.equal(emu.v('en_state'), 0, 'eaten');
+  assert.equal(emu.v('en_state'), 0, 'killed');
   assert.equal(emu.v('score', 'u16'), 5);
+  assert.equal(gems(emu), 2, 'it leaves two gems');
+  assert.ok(emu.v('poof_timer') > 0, 'in a puff');
   doorOpens(emu);
+});
+
+test('a room that needs you longer sends beetles in until you are', () => {
+  const emu = room(ROOMS.S);  // 3 long, needs 11
+  assert.equal(emu.v('en_state'), 0);
+  emu.idle(95);
+  assert.equal(emu.v('en_state'), 1, 'a beetle came in');
+  assert.ok(emu.v('poof_timer') > 0, 'in a puff');
+  assert.equal(emu.v('door_open'), 0);
+  emu.write8(emu.symbols.addr('grow_pending'), 8);  // long enough now
+  u8s(emu, 'en_state', 0, 0);
+  emu.idle(200);
+  assert.equal(emu.v('en_state'), 0, 'no more come');
 });
 
 test('a second bite swallows it; a bite at nothing just snaps', () => {
@@ -682,7 +743,7 @@ test('through an open door the next room slides in, and the noodle feeds in thro
 test('a solved room stays solved; the map shows the rooms seen', () => {
   // Two buttons, solved; then west through its shutter into quick steps, and
   // back: its buttons are still down, its door still open.
-  const emu = path(room(ROOMS.TWO), [['UP', 3], ['LEFT', 2], ['DOWN', 7], ['RIGHT', 9]]);  // (14, 12)
+  const emu = path(noEnemies(room(ROOMS.TWO)), [['UP', 3], ['LEFT', 2], ['DOWN', 7], ['RIGHT', 9]]);  // (14, 12)
   doorOpens(emu);
   path(emu, [['UP', 4], ['LEFT', 12]]);  // (2, 8)
   turn(emu, 'LEFT');
@@ -726,7 +787,7 @@ test('the heavy buttons drop a key; it opens the entrance\'s locked door, onto t
 });
 
 test('a bigger room fades in instead of sliding', () => {
-  const emu = path(room(ROOMS.RING), [['DOWN', 4], ['RIGHT', 22]]);  // (29, 12), beside the ring's east door
+  const emu = path(earn(room(ROOMS.RING), 8), [['DOWN', 4], ['RIGHT', 22]]);  // (29, 12), beside the ring's east door (long enough: no beetles come)
   assert.deepEqual([emu.v('head_x'), emu.v('head_y')], [29, 12]);
   turn(emu, 'RIGHT');
   emu.until((e) => e.v('in_transition'), 60, 'the fade');
