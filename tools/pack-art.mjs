@@ -1,6 +1,7 @@
-// Danger Noodle's art from the purchased packs in artwork/Asset Packs/. Their
+// Danger Noodle's art from the purchased packs, kept in the private gameboy-art
+// repo (github.com/MrBendel/gameboy-art), shared by the Game Boy projects. Their
 // licences forbid sharing the files or anything made from them, so the packs are
-// never committed (README, Art). This file holds only where each tile is in a
+// never committed here (README, Art). This file holds only where each tile is in a
 // pack and the palette it's reduced to: no pixels. tools/assets.mjs reads the
 // tiles from the pack at build time into build/gen/ (also never committed).
 //
@@ -9,9 +10,21 @@
 // draws rooms the placeholder way (src/room.c, ART_PACK).
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { glyphs, SPIN_WIDTHS } from './tile-art.mjs';
 
-const DUNGEON_GATHERING = 'artwork/Asset Packs/Dungeon Gathering Full Ver. 1.1';
+// Where the packs are: $GB_ART/packs (a checkout of gameboy-art), else
+// ../gameboy-art/packs beside this project, else artwork/Asset Packs/ (the old
+// place, ignored by git). The first that's there wins.
+const PROJECT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const PACKS = [
+  process.env.GB_ART && path.resolve(process.env.GB_ART, 'packs'),
+  path.resolve(PROJECT, '..', 'gameboy-art', 'packs'),
+  path.join(PROJECT, 'artwork', 'Asset Packs'),
+].find((d) => d && fs.existsSync(d)) ?? path.join(PROJECT, 'artwork', 'Asset Packs');
+const pack = (...p) => path.join(PACKS, ...p);
+
+const DUNGEON_GATHERING = pack('Dungeon Gathering Full Ver. 1.1');
 const sheet = (f) => path.join(DUNGEON_GATHERING, f);
 
 // Buttons: Set 1.5's raised square plate (16x16 at 304, 32), our glyph (what
@@ -34,7 +47,7 @@ const at = (rows) => ({ x: ARCH.x, y: ARCH.y, rows });
 // three colors (the red spines to the outline). Color 0 is see-through on a
 // sprite, so it's a color nothing matches.
 const DINO_COLORS = [[29, 34, 53], [79, 164, 184], [112, 198, 188]];
-const DINO = path.join('artwork/Asset Packs/Pixel Plains Premium Pack/Characters 24x24', 'Special 3 v1.png');
+const DINO = pack('Pixel Plains Premium Pack', 'Characters 24x24', 'Special 3 v1.png');
 const CLEAR = { x: 4, y: 17, rows: Array(4).fill('0'.repeat(16)) };
 const headQ = (qx, qy) => ({ sheet: DINO, x: 4 + qx * 8, y: 5 + qy * 8, pal: 'head', overlay: CLEAR });
 export const NOODLE_HEAD = {
@@ -121,10 +134,10 @@ export const DUNGEON = {
 // left; left is right flipped. Each animation: [sheet, row, frames, crop, frame
 // size (32x32 if not given)], with the same names and frame counts as the
 // placeholder (tools/tile-art.mjs).
-const SKELETONS = 'artwork/Asset Packs/DG Monsters Expansion/Skeletons';
+const SKELETONS = pack('DG Monsters Expansion', 'Skeletons');
 // The puff a skull goes up in: BURST_VFX's small dust (24x16 frames), the half
 // that blows right (src/play.c mirrors it for the left).
-const DUST = path.relative(SKELETONS, 'artwork/Asset Packs/BURST_VFX/Dust/Dust_Small_A_Standard.png');
+const DUST = path.relative(SKELETONS, pack('BURST_VFX', 'Dust', 'Dust_Small_A_Standard.png'));
 export const SKELETON = {
   dir: SKELETONS,
   crop: [8, 9],
@@ -145,5 +158,5 @@ export const SKELETON = {
 /** Use the pack art? Only if it's there and not switched off. */
 export function packArtOn(root) {
   if (process.env.NOODLE_ART === 'placeholder') return false;
-  return fs.existsSync(path.join(root, DUNGEON.sheet));
+  return fs.existsSync(path.resolve(root, DUNGEON.sheet));
 }

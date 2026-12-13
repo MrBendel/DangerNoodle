@@ -93,12 +93,20 @@ nothing on the Color.
 
 - `artwork/fonts/font-sheet.png`: the three proportional fonts (from RogueGB).
 - `artwork/Fonts for GB Studio/`: the 8×8 tile font and the dialog frame.
-- `artwork/Asset Packs/` (not in git): purchased packs, mostly SnowHex's (Dungeon
-  Gathering and its expansions, Pixel Plains, Hex), plus BURST VFX. They can be used
-  in the game but not redistributed, edited or not, so they and anything made from
-  them (`artwork/private/`) are ignored by git. A clone without them must still build
-  with the placeholder art. Credit SnowHex in the game's credits (Pixel Plains asks
-  for it).
+- The purchased packs live in the private repo `MrBendel/gameboy-art` (`packs/`),
+  shared by the Game Boy projects: mostly SnowHex's (Dungeon Gathering and its
+  expansions, Pixel Plains, Hex), plus BURST VFX. Clone it beside this project
+  (`../gameboy-art`) or set `GB_ART` to a checkout; `artwork/Asset Packs/` (ignored
+  by git) still works too. They can be used in the game but not redistributed,
+  edited or not, so the pack files and anything converted from them
+  (`artwork/private/`, tiles, crops, ASCII redraws) never go in this repo. A built
+  game (the ROM, the playtest page) may be published. A clone without the packs must
+  still build with the placeholder art. Credit SnowHex in the game's credits (Pixel
+  Plains asks for it).
+- GitHub Pages: with the `ART_TOKEN` secret (a fine-grained token, read-only on
+  gameboy-art's contents), `.github/workflows/pages.yml` builds the published game
+  with the packs; without it, with the placeholders. Its tests always check the
+  placeholder build.
 - `tools/pack-art.mjs`: which pack tiles the game uses (Dungeon Gathering's walls
   and floor, doors in the back wall, buttons, spikes and the blue gem for food; DG
   Monsters' skeleton): their places in the sheets and the 4-color palettes they're

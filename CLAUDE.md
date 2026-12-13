@@ -29,12 +29,17 @@
   to 14x14 blocks scroll (`src/room.c`: the whole room sits in the 32x32 background
   map). Placeholder art is ASCII in `tools/tile-art.mjs`.
 - Never commit build output or the extracted `tools/.gbdk-*` folders.
-- Purchased art (`artwork/Asset Packs/`) and anything made from it (`artwork/private/`)
-  must never be committed, pushed or published anywhere: the licences forbid
-  redistributing the files or altered versions. Both folders are in `.gitignore`;
-  don't `git add -f` them, and don't copy pack pixels into committed files (no
-  ASCII redraws in `tools/tile-art.mjs`, no PNGs elsewhere in `artwork/`). The build
-  must keep working without them (cloud sessions and clones won't have them): fall
-  back to the placeholder art. `tools/pack-art.mjs` says where the tiles are (no
-  pixels). With the packs present, also run the tests with `NOODLE_ART=placeholder`
-  before committing: that's what `tests/goldens.json` checks.
+- Purchased art lives in the private repo MrBendel/gameboy-art (`packs/`), cloned
+  beside this one (`../gameboy-art`) or at `$GB_ART`; `artwork/Asset Packs/` is the
+  old place. The pack files and anything converted from them (`artwork/private/`,
+  tiles, crops) must never be committed or pushed to this (public) repo or posted
+  anywhere: the licences forbid redistributing the files or altered versions. Don't
+  `git add -f` them, and don't copy pack pixels into committed files (no ASCII
+  redraws in `tools/tile-art.mjs`, no PNGs elsewhere in `artwork/`). Never make
+  gameboy-art public. A built game (ROM, playtest page) may be published: that's
+  using the art in a game, which the licences allow; the Pages workflow builds with
+  the packs when the `ART_TOKEN` secret is set. The build must keep working without
+  the packs (cloud sessions and clones won't have them): fall back to the
+  placeholder art. `tools/pack-art.mjs` says where the tiles are (no pixels). With
+  the packs present, also run the tests with `NOODLE_ART=placeholder` before
+  committing: that's what `tests/goldens.json` checks.

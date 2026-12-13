@@ -2,6 +2,11 @@ name: Build and Deploy Playtest to GitHub Pages
 
 # Deploys the web emulator (the standalone playtest page with the ROM built in)
 # on every push to the repository's default branch, whatever it is named.
+#
+# The art: with the ART_TOKEN secret (a read-only token for the private
+# MrBendel/gameboy-art repo), the game is built with the purchased packs; only
+# the built game is published, never the pack files. Without it, the
+# placeholders. The tests always check the placeholder build (tests/goldens.json).
 on:
   push:
   workflow_dispatch:
@@ -39,8 +44,26 @@ jobs:
         if: steps.cache-gbdk.outputs.cache-hit != 'true'
         run: curl -fSL -o tools/gbdk-linux64.tar.gz https://github.com/gbdk-2020/gbdk-2020/releases/download/4.5.0/gbdk-linux64.tar.gz
 
-      - name: Build ROM and run headless tests
+      - name: Build ROM and run headless tests (placeholder art)
         run: node tools/test.mjs
+        env:
+          NOODLE_ART: placeholder
+
+      - name: Fetch the private art
+        id: art
+        env:
+          ART_TOKEN: ${{ secrets.ART_TOKEN }}
+        run: |
+          if [ -z "$ART_TOKEN" ]; then
+            echo "No ART_TOKEN secret: publishing the placeholder art."
+            exit 0
+          fi
+          git clone --depth 1 "https://x-access-token:${ART_TOKEN}@github.com/MrBendel/gameboy-art.git" "$RUNNER_TEMP/gameboy-art"
+          echo "GB_ART=$RUNNER_TEMP/gameboy-art" >> "$GITHUB_ENV"
+
+      - name: Build ROM with the art
+        if: env.GB_ART != ''
+        run: node tools/build.mjs
 
       - name: Bundle standalone playtest page
         run: |

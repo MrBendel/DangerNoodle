@@ -32,7 +32,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { BOARD_TILES, BOARD_NAMES, BOARD_DEFINES, NOODLE_SPRITE_TILES, NOODLE_NAMES, SKELETON_ANIMS, asciiTile, squash } from './tile-art.mjs';
-import { DUNGEON, SKELETON, NOODLE_HEAD, packArtOn } from './pack-art.mjs';
+import { DUNGEON, SKELETON, NOODLE_HEAD, PACKS, packArtOn } from './pack-art.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const GEN_DIR = path.join(ROOT, 'build', 'gen');
@@ -156,7 +156,7 @@ export function toTiles({ width, height, rgba }) {
 function packTiles(a) {
   const sheets = new Map();
   const load = (f) => {
-    if (!sheets.has(f)) sheets.set(f, decodePng(fs.readFileSync(path.join(ROOT, f))));
+    if (!sheets.has(f)) sheets.set(f, decodePng(fs.readFileSync(path.resolve(ROOT, f))));
     return sheets.get(f);
   };
   const out = new Map();
@@ -277,7 +277,7 @@ function skeletonImages() {
   if (!packArtOn(ROOT)) return Object.fromEntries(Object.entries(SKELETON_ANIMS).map(([k, v]) => [k, v.map(asciiImage)]));
   const out = {};
   for (const [name, [file, row, frames, crop, size]] of Object.entries(SKELETON.anims)) {
-    const img = decodePng(fs.readFileSync(path.join(ROOT, SKELETON.dir, file)));
+    const img = decodePng(fs.readFileSync(path.resolve(ROOT, SKELETON.dir, file)));
     const [cx, cy] = crop ?? SKELETON.crop;
     const [fw, fh] = size ?? [32, 32];
     out[name] = frames.map((f) => {
@@ -301,7 +301,7 @@ function skeletonImages() {
 }
 function skeletonSources() {
   const files = [path.join(ROOT, 'tools', 'tile-art.mjs'), path.join(GEN_DIR, 'art.h')];
-  if (packArtOn(ROOT)) files.push(path.join(ROOT, 'tools', 'pack-art.mjs'), ...new Set(Object.values(SKELETON.anims).map(([f]) => path.join(ROOT, SKELETON.dir, f))));
+  if (packArtOn(ROOT)) files.push(path.join(ROOT, 'tools', 'pack-art.mjs'), ...new Set(Object.values(SKELETON.anims).map(([f]) => path.resolve(ROOT, SKELETON.dir, f))));
   return files;
 }
 
@@ -444,7 +444,7 @@ export function buildAssets({ quiet = false } = {}) {
   const out = [];
   const pack = packArtOn(ROOT);
   const artHeader = writeArtHeader(pack);
-  if (!quiet) console.log(`[assets] art: ${pack ? 'the purchased packs' : 'placeholders'}`);
+  if (!quiet) console.log(`[assets] art: ${pack ? `the purchased packs (${path.relative(ROOT, PACKS)})` : 'placeholders'}`);
   for (const a of ASSETS) {
     const c = path.join(GEN_DIR, `${a.name}.c`);
     const h = path.join(GEN_DIR, `${a.name}.h`);
@@ -454,7 +454,7 @@ export function buildAssets({ quiet = false } = {}) {
       : [path.join(ROOT, a.src)];
     if (a.pack) {
       const sheets = new Set([a.pack.sheet, ...Object.values(a.pack.tiles).map((t) => t.sheet).filter(Boolean)]);
-      sources.push(artHeader, ...(pack ? [...sheets].map((f) => path.join(ROOT, f)).concat(path.join(ROOT, 'tools', 'pack-art.mjs')) : []));
+      sources.push(artHeader, ...(pack ? [...sheets].map((f) => path.resolve(ROOT, f)).concat(path.join(ROOT, 'tools', 'pack-art.mjs')) : []));
     }
     const genTime = fs.existsSync(c) && fs.existsSync(h) ? fs.statSync(c).mtimeMs : 0;
     if (genTime > Math.max(self, ...sources.map((f) => fs.statSync(f).mtimeMs))) continue;
