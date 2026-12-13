@@ -14,9 +14,12 @@
 //   doors right=lock left=open     its doors by side (right left up down):
 //                                  wall (the default), open, mine (a shutter that
 //                                  opens when this room is solved), theirs (...
-//                                  when the room beyond is), lock (a key opens it)
+//                                  when the room beyond is), lock (a key opens it),
+//                                  crack (a cracked wall: a bite opens it; give
+//                                  both rooms' sides it)
 //   goal                           this room clears the dungeon
 //   key 9 10                       a key at a cell (out once the room's solved)
+//   key drop                       the key comes from the room's last enemy
 //   spikes up 4 14 0               spikes in a wall (right left up down), from a
 //                                  cell along it, how many, and their phase
 //                                  (frames into the spike clock, < 180)
@@ -36,6 +39,7 @@
 //   +  a button held down only while covered
 //   t  a timed button     1 2 3  buttons pressed in turn
 //   H  only the head presses it      T  only the tail tip does
+//   =  a block the head shoves (onto a button, it holds it down)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,7 +49,7 @@ export const DUNGEON_DIR = path.join(ROOT, 'dungeons');
 const GEN_DIR = path.join(ROOT, 'build', 'gen');
 
 const SIDES = ['right', 'left', 'up', 'down'];  // DIR_* order
-const DOORS = { wall: 'D_WALL', open: 'D_OPEN', mine: 'D_MINE', theirs: 'D_THEIRS', lock: 'D_LOCK' };
+const DOORS = { wall: 'D_WALL', open: 'D_OPEN', mine: 'D_MINE', theirs: 'D_THEIRS', lock: 'D_LOCK', crack: 'D_CRACK' };
 const BUTTONS = {
   o: 'SW_LATCH', O: 'SW_LATCH | SW_HEAVY', '+': '0', t: 'SW_TIMED',
   1: 'SW_ORDER(1)', 2: 'SW_ORDER(2)', 3: 'SW_ORDER(3)', H: 'SW_HEAD', T: 'SW_TAIL',
@@ -75,7 +79,7 @@ export function parseDungeon(file) {
     }
     if (inFloor || !KEYWORDS.has(word)) {
       if (!room || !inFloor) fail(`unknown line "${line}"`);
-      if (/[^.PBSXoO+t123HT]/.test(line)) fail(`unknown floor character in "${line}"`);
+      if (/[^.PBSXoO+t123HT=]/.test(line)) fail(`unknown floor character in "${line}"`);
       room.floor.push(line);
       return;
     }
@@ -118,7 +122,7 @@ export function parseDungeon(file) {
             room.doors[side(s)] = DOORS[kind];
           }
         } else if (word === 'goal') room.goal = true;
-        else if (word === 'key') room.key = [num(0), num(1)];
+        else if (word === 'key') room.key = args[0] === 'drop' ? 'drop' : [num(0), num(1)];
         else if (word === 'spikes') room.spikes.push([side(args[0]), num(1), num(2), num(3)]);
         else if (word === 'patrol') room.patrols.push([num(0), num(1), side(args[2]), num(3)]);
         else if (word === 'floor') inFloor = true;
@@ -159,10 +163,12 @@ function objects(r) {
     else if (c === 'S') o.push('O_SKELETON', bx, by);
     else if (c === 'P') o.push('O_POT', bx, by);
     else if (c === 'X') o.push('O_BLADE', bx, by);
+    else if (c === '=') o.push('O_BLOCK', bx, by);
   }));
   const dir = (k) => `DIR_${SIDES[k].toUpperCase()}`;
   for (const [bx, by, d, n] of r.patrols) o.push('O_PATROL', bx, by, dir(d), n);
-  if (r.key) o.push('O_KEY', ...r.key);
+  if (r.key === 'drop') o.push('O_KEY_DROP');
+  else if (r.key) o.push('O_KEY', ...r.key);
   for (const [d, from, n, phase] of r.spikes) o.push('O_SPIKES', dir(d), from, n, phase);
   o.push('O_END');
   return o;

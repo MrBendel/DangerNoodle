@@ -7,7 +7,7 @@
   "play-corners": "952397a5",
   "play-shape-made": "8a83d4eb",
   "play-next-room": "9aa10f88",
-  "title-room-pick": "dbe6a699",
+  "title-room-pick": "05884596",
   "room-four-corners": "e3fb3c30",
   "room-slide": "0e2407aa",
   "room-came-in": "ed66c2c9",
@@ -17,11 +17,15 @@
   "room-blade": "9d56685f",
   "room-patrol": "c399acb8",
   "room-bone": "ab37f925",
-  "play-gem-special": "25f73bf7",
+  "play-gem-special": "ef23b058",
   "play-gulp": "4a657bbd",
   "room-beetle-bitten": "4ee29257",
   "room-skeleton-skull": "0f61e181",
   "room-skeleton-poof": "e3a804b4",
   "room-pot": "afa13093",
-  "room-pot-smashed": "1b4274c5"
+  "room-pot-smashed": "1b4274c5",
+  "room-block": "009c8f74",
+  "map-crack-hidden": "70a526b1",
+  "room-crack-bitten": "b52732dc",
+  "map-study": "2b0f7ba5"
 }

@@ -158,6 +158,13 @@ extern uint8_t gem_x[GEM_MAX], gem_y[GEM_MAX];
 // bite one to smash it. They're back each time you come into the room.
 #define POT_MAX 8
 extern uint8_t pot_count, pot_cx[POT_MAX], pot_cy[POT_MAX], pot_on[POT_MAX];
+// Blocks the head shoves (16x16; their top-left cell): where the room puts
+// them (blk_h*), and where they are now. One on a button holds it down. Back
+// home each visit.
+#define BLOCK_MAX 4
+extern uint8_t blk_count, blk_hx[BLOCK_MAX], blk_hy[BLOCK_MAX], blk_x[BLOCK_MAX], blk_y[BLOCK_MAX];
+// The room's key comes from its last enemy (it shows where that one dies).
+extern uint8_t key_drop;
 // What the gems on the floor are (all one kind at a time). Every GEM_EVERY-th
 // gem dropped, if the floor has no others, is a special one, for GEM_FRAMES
 // (blinking at the end) before it turns blue:

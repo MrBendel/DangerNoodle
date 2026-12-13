@@ -46,7 +46,11 @@
 #define T_SPIKE_D (SCENE_TILES + 65)     // spikes out over the floor, from the back wall (flip Y: the near wall)
 #define T_SPIKE_R (SCENE_TILES + 66)     // ... from the left wall (flip X: the right)
 #define T_POT (SCENE_TILES + 67)         // a pot, 16x16: TL TR BL BR
-// Pots share a palette (all eight are taken): the placeholder's clay bricks, or
+#define T_BLOCK (SCENE_TILES + 71)       // a block the head shoves, 16x16: TL TR BL BR
+#define T_CRACK_UP (SCENE_TILES + 75)    // a cracked wall where a door could be: the back wall's (left half; flip: right)
+#define T_CRACK_DOWN (SCENE_TILES + 76)  // ... the near wall's
+#define T_CRACK_SIDE (SCENE_TILES + 77)  // ... a side wall's (top half; flip Y: bottom)
+// Pots (and blocks) share a palette (all eight are taken): the placeholder's clay bricks, or
 // with the packs the switches' stone (so they glow too once the room's solved).
 #ifdef ART_PACK
 #define PLAY_PAL_POT PLAY_PAL_MARK
@@ -77,6 +81,7 @@ uint8_t door_at(uint8_t x, uint8_t y) BANKED;
 #define DS_OPEN 1
 #define DS_SHUT 2    // a shutter: opens when its room is solved
 #define DS_LOCKED 3  // opens with a key
+#define DS_CRACKED 4 // a cracked wall: a bite opens it
 uint8_t door_state(uint8_t dir) BANKED;
 // Open a locked door, on both its sides.
 void door_unlock(uint8_t dir) BANKED;

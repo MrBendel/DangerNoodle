@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { glyphs, SPIN_WIDTHS } from './tile-art.mjs';
+import { glyphs, SPIN_WIDTHS, CRACK, CRACK_SIDE } from './tile-art.mjs';
 
 // Where the packs are: $GB_ART/packs (a checkout of gameboy-art), else
 // ../gameboy-art/packs beside this project, else artwork/Asset Packs/ (the old
@@ -63,6 +63,11 @@ const VASE = sheet('Break Update/All Vase Shine 16x16.png');
 // the floor): the shine, the face, the outline.
 const VASE_MATCH = [[], [[146, 161, 185]], [[113, 127, 156], [66, 76, 110]], [[42, 47, 78], [26, 25, 50]]];
 const vaseQ = (k) => ({ sheet: VASE, x: (k & 1) * 8, y: 32 + (k >> 1) * 8, pal: 'mark', match: VASE_MATCH });
+
+// Blocks: the big boulder in rocks.png (16x16 at 16, 16), like the vase.
+const ROCK = sheet('rocks.png');
+const ROCK_MATCH = [[], [[173, 184, 203], [146, 161, 185]], [[101, 115, 146], [66, 76, 110]], [[26, 25, 50]]];
+const rockQ = (k) => ({ sheet: ROCK, x: 16 + (k & 1) * 8, y: 16 + (k >> 1) * 8, pal: 'mark', match: ROCK_MATCH });
 
 // Food: the small blue gem in the items sheet (row 10, column 4).
 const GEM = { sheet: sheet('New Items [Update]/16x16 Items Black outline Pack v1.png'), x: 68, y: 164, pal: 'food' };
@@ -127,6 +132,7 @@ export const DUNGEON = {
     PLATE_WARN: { sheet: sheet('Set 3.0.png'), x: 0, y: 0, pal: 'spike', overlay: { x: 1, y: 5, rows: ['333333', '333333'] } },
     SPIKE_D: { sheet: sheet('Set 3.0.png'), x: 48, y: 0, pal: 'spike' },
     SPIKE_R: { sheet: sheet('Set 3.0.png'), x: 48, y: 0, pal: 'spike' },
+    BLOCK_TL: rockQ(0), BLOCK_TR: rockQ(1), BLOCK_BL: rockQ(2), BLOCK_BR: rockQ(3),
     POT_TL: vaseQ(0), POT_TR: vaseQ(1), POT_BL: vaseQ(2), POT_BR: vaseQ(3),
     FOOD: GEM,
     // ... spinning: squashed (tools/tile-art.mjs, squash).
@@ -163,6 +169,16 @@ export const SKELETON = {
     poof: [DUST, 0, [0, 1, 2], [4, 0], [24, 16]],
   },
 };
+
+// Cracked walls: the wall pieces with our crack (tools/tile-art.mjs) drawn over.
+const crackOf = ([cx, cy, pal], rows) => {
+  const x = DUNGEON.origin[0] + cx * 8, y = DUNGEON.origin[1] + cy * 8;
+  // In the pack's colors 3 is the mortar and 0 the dark outline: the crack's 0.
+  return { sheet: DUNGEON.sheet, x, y, pal, overlay: { x, y, rows: rows.map((r) => r.replaceAll('3', '0')) } };
+};
+DUNGEON.tiles.CRACK_UP = crackOf(DUNGEON.tiles.W_FACE_A, CRACK);  // in floor colors (src/room.c)
+DUNGEON.tiles.CRACK_DOWN = crackOf(DUNGEON.tiles.W_NEAR_A, CRACK);
+DUNGEON.tiles.CRACK_SIDE = crackOf(DUNGEON.tiles.W_SIDE_A, CRACK_SIDE);
 
 /** Use the pack art? Only if it's there and not switched off. */
 export function packArtOn(root) {

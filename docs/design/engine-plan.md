@@ -168,6 +168,24 @@ engine. Proposals, not decisions: change freely.
   Break Update vase, in the switches' palette (all eight are taken), so it
   glows gold with them in a solved room; the placeholder's is a clay pot in the
   walls' colors.
+- **Dungeons as text, and a study dungeon (2026-12-12):** dungeons are text
+  files in `dungeons/` (the format is at the top of `tools/rooms.mjs`), a
+  character a block, built into the room table. Each has its own grid (up to
+  5 x 4 rooms), map (headed by its name) and goal room; room ids run on through
+  the files. New pieces, tried in the STUDY DUNGEON (`dungeons/2-study.txt`, an
+  original layout built from classic top-down dungeon habits: a hub, keys from
+  cleared rooms, a shoved block opening a shutter, a secret wall, a room that
+  wants you longer, a guarded key, a boss stand-in, a treasure room):
+  - **Blocks** (16x16, `=`): the head shoves one a block ahead, and moves into
+    where it was; one that can't go (a wall, the body, a pot, an enemy, a gem,
+    another block) is a wall. One on a button holds it down. Back home each
+    visit. Art: Dungeon Gathering's big boulder (`rocks.png`), in the pots'
+    palette; the placeholder's is a stone block.
+  - **Cracked walls** (`crack` doors, given to both rooms): a bite breaks one
+    open for good. Hidden on the map till then. The crack is drawn over the
+    wall's own tile (colour 0, the pack's dark outline, with the packs).
+  - **Key drop** (`key drop`): the room's key comes from its last enemy, where
+    it dies, and is out once the room is solved.
 - **Hazards (2026-11-14):** a hit (spikes, a blade, a beetle's bite) knocks one
   piece off the tail, wherever it lands, even on the head. The noodle flashes
   (white, red, its own colors: its palettes written straight to the screen's) and

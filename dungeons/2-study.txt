@@ -1,0 +1,144 @@
+# A study dungeon: an original layout built from classic top-down dungeon
+# habits (a hub, keys from cleared rooms, a shoved block opening a shutter, a
+# secret behind a cracked wall, a room that wants you longer, a guarded key, a
+# boss stand-in and a treasure room), to see which survive a snake. Pick it
+# from the title (its rooms follow the first dungeon's).
+#
+#                  THRONE        TREASURE
+#   LONG HALL      GATE
+#   POT CACHE  ..  SHOVE IT      ARRIVAL       BEETLE DEN
+#
+# (rows: y 0 to 2; POT CACHE is behind SHOVE IT's cracked west wall.)
+# The way: ARRIVAL's beetle den gives a key for the gate (a shortcut); or west,
+# shove the block onto the button, up the long hall (grow to 9: beetles come
+# in), east into the gate. Its skeletons give the throne's key; clear the throne
+# for the treasure.
+
+dungeon STUDY DUNGEON
+
+room ARRIVAL
+at 2 2
+start 7 8
+length 3 need 3 food 1
+doors right=open left=open up=lock
+floor
+P......P
+........
+........
+........
+........
+........
+P......P
+
+room BEETLE DEN
+# Kill both: the last one leaves the key.
+at 3 2
+start 7 8
+length 3 need 3 food 2
+doors left=open
+key drop
+floor
+........
+.B......
+........
+........
+........
+......B.
+........
+
+room SHOVE IT
+# Shove the block up onto the button: the north shutter opens. The west wall
+# is cracked: bite it.
+at 1 2
+start 3 12
+length 3 need 3 food 1
+doors right=open left=crack up=mine
+floor
+........
+....o...
+........
+........
+....=...
+........
+........
+
+room POT CACHE
+at 0 2
+start 7 8
+length 3 need 3 food 1
+doors right=crack
+floor
+PP....PP
+P......P
+........
+........
+........
+P......P
+PP....PP
+
+room LONG HALL
+# The shape wants 9: you come in shorter, so beetles come in until you're long
+# enough.
+at 1 1
+start 7 8
+length 3 need 9 food 1
+doors down=theirs right=mine
+floor
+P......P
+........
+........
+........
+........
+........
+P......P
+|......#####
+|..........#
+|..........#
+|..........#
+|..........#
+
+room GATE
+# Two skeletons guard the throne's key.
+at 2 1
+start 7 8
+length 4 need 4 food 1
+doors left=theirs down=lock up=lock
+key drop
+floor
+........
+.S......
+........
+........
+........
+......S.
+........
+
+room THRONE
+# A stand-in for a boss: a beetle and a skeleton, with a blade trap watching.
+at 2 0
+start 7 8
+length 5 need 5 food 2
+doors down=lock right=mine
+floor
+........
+...B....
+........
+X.......
+........
+....S...
+........
+
+room TREASURE ROOM
+at 3 0
+start 7 8
+length 3 need 3 food 2
+doors left=theirs
+goal
+floor
+.P....P.
+........
+P......P
+........
+P......P
+........
+.P....P.

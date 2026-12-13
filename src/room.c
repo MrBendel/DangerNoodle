@@ -15,15 +15,17 @@
 #define D_MINE 2    // a shutter, open once this room is solved
 #define D_THEIRS 3  // a shutter, open once the room beyond is solved
 #define D_LOCK 4    // locked: a key opens it, for good
+#define D_CRACK 5   // a cracked wall: a bite opens it, for good (both sides crack)
 // (a shutter is D_MINE on one side and D_THEIRS on the other.)
 //
 // Objects: O_STONES n then n cells (x, y); O_BUTTON flags then its block
 // (bx, by); O_BEETLE then its block; O_SKELETON then its block; O_KEY then its cell; O_SPIKES then its
 // wall (DIR_*), first cell along it, length and phase (frames into the spike
 // clock, < SPIKE_PERIOD); O_BLADE then its block (a trap); O_PATROL then its
-// block, its way (DIR_*) and how many blocks it goes; O_POT then its block; O_END. Block (bx, by) is
-// cells (2 + 2bx, 2 + 2by): game.h. A puzzle room's key appears when it's
-// solved.
+// block, its way (DIR_*) and how many blocks it goes; O_POT then its block;
+// O_BLOCK then its block (one the head shoves); O_KEY_DROP (the key comes from
+// the room's last enemy); O_END. Block (bx, by) is cells (2 + 2bx, 2 + 2by):
+// game.h. A puzzle room's key appears when it's solved.
 #define O_END 0
 #define O_STONES 1
 #define O_BUTTON 2
@@ -34,6 +36,8 @@
 #define O_BLADE 6
 #define O_PATROL 7
 #define O_POT 9
+#define O_BLOCK 10
+#define O_KEY_DROP 11
 typedef struct {
     uint8_t bw, bh;               // blocks
     uint8_t start_x, start_y;     // the head's cell, on a new game (heading right)
@@ -64,6 +68,8 @@ uint8_t en_count;
 uint8_t en_cx[ENEMY_MAX], en_cy[ENEMY_MAX], en_kind[ENEMY_MAX];
 uint8_t key_x, key_y, key_shown;
 uint8_t pot_count, pot_cx[POT_MAX], pot_cy[POT_MAX];
+uint8_t blk_count, blk_hx[BLOCK_MAX], blk_hy[BLOCK_MAX];
+uint8_t key_drop;
 uint8_t spk_count;
 uint8_t spk_side[SPIKE_MAX], spk_from[SPIKE_MAX], spk_n[SPIKE_MAX], spk_phase[SPIKE_MAX];
 uint8_t spk_state[SPIKE_MAX];
@@ -119,6 +125,7 @@ static uint8_t state_of(uint8_t id, uint8_t dir) {
         case D_THEIRS:
             n = beyond(id, dir);
             return n != 0xFF && room_done[n] ? DS_OPEN : DS_SHUT;
+        case D_CRACK: return room_locks[id] & (1 << dir) ? DS_OPEN : DS_CRACKED;
         default: return room_locks[id] & (1 << dir) ? DS_OPEN : DS_LOCKED;
     }
 }
@@ -186,7 +193,7 @@ void room_load(void) BANKED {
     // Its switches, enemies and key.
     const uint8_t *o = r->objects;
     uint8_t cells = 0;
-    sw_count = en_count = spk_count = bl_count = pot_count = 0;
+    sw_count = en_count = spk_count = bl_count = pot_count = blk_count = key_drop = 0;
     key_x = key_y = 0xFF;
     for (;;) {
         uint8_t kind = *o++;
@@ -218,6 +225,21 @@ void room_load(void) BANKED {
             pot_cy[pot_count] = ROOM_Y0 + (o[1] << 1);
             pot_count++;
             o += 2;
+            continue;
+        }
+        if (kind == O_BLOCK) {
+            blk_hx[blk_count] = ROOM_X0 + (o[0] << 1);
+            blk_hy[blk_count] = ROOM_Y0 + (o[1] << 1);
+            blk_count++;
+            o += 2;
+            continue;
+        }
+        if (kind == O_KEY_DROP) {
+            // Where the last enemy dies; till then (and if it's come back
+            // solved) the room's middle block.
+            key_drop = 1;
+            key_x = door_x;
+            key_y = door_y;
             continue;
         }
         if (kind == O_KEY) {
@@ -311,6 +333,22 @@ static uint8_t cell(uint8_t x, uint8_t y) {
         uint8_t s = state_of(room_id, d);
         uint8_t k = s == DS_OPEN ? 1 : s == DS_LOCKED ? 2 : 0;  // shut, open, locked
         cell_attr = PLAY_PAL_WALL;
+        if (s == DS_CRACKED) {
+            if (d == DIR_UP) {
+#ifdef ART_PACK
+                cell_attr = PLAY_PAL_BOARD;  // the pack's back wall face is in floor colors
+#endif
+                if (x != door_x) cell_attr |= A_FLIPX;
+                return T_CRACK_UP;
+            }
+            if (d == DIR_DOWN) {
+                if (x != door_x) cell_attr |= A_FLIPX;
+                return T_CRACK_DOWN;
+            }
+            if (d == DIR_RIGHT) cell_attr |= A_FLIPX;
+            if (y != door_y) cell_attr |= A_FLIPY;
+            return T_CRACK_SIDE;
+        }
         switch (d) {
             case DIR_UP:
                 if (x != door_x) cell_attr |= A_FLIPX;
@@ -338,6 +376,13 @@ static uint8_t cell(uint8_t x, uint8_t y) {
             if (pot_on[i] && dx < 2 && dy < 2) {
                 cell_attr = PLAY_PAL_POT;
                 return T_POT + dx + (dy << 1);
+            }
+        }
+        for (uint8_t i = 0; i < blk_count; i++) {
+            uint8_t dx = x - blk_x[i], dy = y - blk_y[i];
+            if (dx < 2 && dy < 2) {
+                cell_attr = PLAY_PAL_POT;
+                return T_BLOCK + dx + (dy << 1);
             }
         }
         if (key_shown && x == key_x && y == key_y) {
@@ -438,7 +483,8 @@ void map_draw(void) BANKED {
         for (uint8_t d = DIR_RIGHT; d <= DIR_DOWN; d += 3) {
             uint8_t n = beyond(i, d);
             if (!r->doors[d] || n == 0xFF || !(room_seen[i] | room_seen[n])) continue;
-            uint8_t open = state_of(i, d) == DS_OPEN;
+            uint8_t s = state_of(i, d), open = s == DS_OPEN;
+            if (s == DS_CRACKED) continue;  // a secret till it's open
             if (d == DIR_RIGHT) set_win_tile_xy(x + 3, y, open ? T_MAP_DOOR_H : T_MAP_SHUT_H);
             else set_win_tile_xy(x + 1, y + 2, open ? T_MAP_DOOR_V : T_MAP_SHUT_V);
         }

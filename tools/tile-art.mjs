@@ -418,6 +418,48 @@ const pot = [
   '.....333333.....',
   '................',
 ];
+// A block the head shoves (16x16), in the walls' colors.
+const block = [
+  '.33333333333333.',
+  '3111111111111123',
+  '3122222222222223',
+  '3122222222222223',
+  '3122222322222223',
+  '3122222232222223',
+  '3122222222222223',
+  '3122223222222223',
+  '3122222222222223',
+  '3122222222232223',
+  '3122222222222223',
+  '3122222222222223',
+  '3122222222222223',
+  '3222222222222223',
+  '3333333333333333',
+  '.33333333333333.',
+];
+// A cracked wall where a door could be (bite it open): the crack drawn over the
+// wall. Its other half is a flip.
+export const CRACK = [
+  '.......3',
+  '......33',
+  '......3.',
+  '.....33.',
+  '......3.',
+  '......33',
+  '.....3..',
+  '....33..',
+];
+export const CRACK_SIDE = [
+  '....3...',
+  '...33...',
+  '...3....',
+  '..33....',
+  '...33...',
+  '....33..',
+  '.....3..',
+  '....33..',
+];
+const cracked = (t, c) => t.map((r, y) => [...r].map((p, x) => (c[y][x] === '.' ? p : c[y][x])).join(''));
 export const BOARD_TILES = [
   ...quarters(grass, 'grass'),  // T_GRASS: 4 tiles
   wallCap, wallEdge, wallFace, wallBottom, wallCorner,  // T_WALL_CAP ... T_WALL_CORNER
@@ -432,6 +474,8 @@ export const BOARD_TILES = [
   mapRoom, mapHere, mapDoorH, mapDoorV, mapShutH, mapShutV,  // T_MAP_ROOM ...
   plate, plateWarn, spikeDown, transpose(spikeDown),  // T_PLATE, T_PLATE_WARN, T_SPIKE_D, T_SPIKE_R
   ...quarters(pot, 'pot'),  // T_POT: TL TR BL BR
+  ...quarters(block, 'block'),  // T_BLOCK
+  cracked(wallFace, CRACK), cracked(wallBottom, CRACK), cracked(wallEdge, CRACK_SIDE),  // T_CRACK_UP, _DOWN, _SIDE
 ];
 const PACK_FIRST = BOARD_TILES.length;
 BOARD_TILES.push(...Object.values(PACK_ONLY));
@@ -445,6 +489,7 @@ const SPIN_NAMES = SPIN_WIDTHS.map((_, i) => `FOOD_SPIN_${i + 1}`);
 const BUTTON_FIRST = BOARD_TILES.indexOf(doorOpen) + 1;
 const PLATE_AT = BOARD_TILES.indexOf(plate);
 const POT_AT = PLATE_AT + 4;
+const BLOCK_AT = POT_AT + 4;
 export const BOARD_NAMES = {
   GRASS_TL: 0, GRASS_TR: 1, GRASS_BL: 2, GRASS_BR: 3, FOOD: BOARD_TILES.indexOf(food),
   DOOR_SHUT: BOARD_TILES.indexOf(doorShut), DOOR_OPEN: BOARD_TILES.indexOf(doorOpen), DOOR_LOCK: BOARD_TILES.indexOf(doorLock),
@@ -452,6 +497,8 @@ export const BOARD_NAMES = {
   ...Object.fromEntries(Object.keys(glyphs).flatMap((g, i) => ['TL', 'TR', 'BL', 'BR'].map((q, k) => [`BUTTON_${g.toUpperCase()}_${q}`, BUTTON_FIRST + i * 4 + k]))),
   PLATE: PLATE_AT, PLATE_WARN: PLATE_AT + 1, SPIKE_D: PLATE_AT + 2, SPIKE_R: PLATE_AT + 3,
   POT_TL: POT_AT, POT_TR: POT_AT + 1, POT_BL: POT_AT + 2, POT_BR: POT_AT + 3,
+  BLOCK_TL: BLOCK_AT, BLOCK_TR: BLOCK_AT + 1, BLOCK_BL: BLOCK_AT + 2, BLOCK_BR: BLOCK_AT + 3,
+  CRACK_UP: BLOCK_AT + 4, CRACK_DOWN: BLOCK_AT + 5, CRACK_SIDE: BLOCK_AT + 6,
   ...Object.fromEntries(Object.keys(PACK_ONLY).map((k, i) => [k, PACK_FIRST + i])),
   ...Object.fromEntries(SPIN_NAMES.map((k, i) => [k, SPIN_FIRST + i])),
 };

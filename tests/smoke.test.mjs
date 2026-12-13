@@ -5,9 +5,13 @@ import {
   assert, matchGolden, settle, bootToTitle, startGame, moves, FRAME_LIMIT,
   TITLE, PLAY, GAME_OVER, RIGHT, LEFT, UP, DOWN,
 } from './helpers.mjs';
+import { loadDungeons } from '../tools/rooms.mjs';
 
-// The dungeon's rooms (src/room.c), by id.
-const ROOMS = { ENTRANCE: 0, TWO: 1, QUICK: 2, S: 3, CORNERS: 4, BITE: 5, RING: 6, GUARD: 7, HEADTAIL: 8, ORDER: 9, HEAVY: 10, TREASURE: 11, BLADES: 12, SPIKES: 13, BONES: 14 };
+const ROOM_COUNT = loadDungeons().reduce((n, d) => n + d.rooms.length, 0);
+
+// The first dungeon's rooms (dungeons/1-first.txt), by id; the study dungeon's follow.
+const ROOMS = { ENTRANCE: 0, TWO: 1, QUICK: 2, S: 3, CORNERS: 4, BITE: 5, RING: 6, GUARD: 7, HEADTAIL: 8, ORDER: 9, HEAVY: 10, TREASURE: 11, BLADES: 12, SPIKES: 13, BONES: 14,
+  ARRIVAL: 15, DEN: 16, SHOVE: 17, CACHE: 18, HALL: 19, GATE: 20, THRONE: 21, STUDY_TREASURE: 22 };
 const NONE = 0xFF;
 
 test('boots to the title screen and runs one loop per frame', () => {
@@ -441,7 +445,7 @@ test('covering every stone of the shape at once opens the door', () => {
 });
 
 // --- The dungeon's rooms (src/room.c), each solved along a planned path. ---
-const SFX_TURN = 2, SFX_WRONG = 6, SFX_CRACK = 7, SFX_BITE = 8, SFX_KEY = 9;
+const SFX_TURN = 2, SFX_UNLOCK = 4, SFX_WRONG = 6, SFX_CRACK = 7, SFX_BITE = 8, SFX_KEY = 9;
 const room = (n) => startGame(undefined, 4242, n);
 
 /** Follow a path: [dir, moves] pairs. */
@@ -461,7 +465,7 @@ test('LEFT and RIGHT on the title pick the room to start in', () => {
   emu.tap('RIGHT').tap('RIGHT');
   assert.equal(emu.v('room_id'), 2);
   emu.tap('LEFT').tap('LEFT').tap('LEFT');
-  assert.equal(emu.v('room_id'), 14, 'it wraps round');
+  assert.equal(emu.v('room_id'), ROOM_COUNT - 1, 'it wraps round');
   matchGolden(emu.idle(2), 'title-room-pick');
 });
 
@@ -910,4 +914,68 @@ test('blade patrols: one sweeping into the body knocks a piece off', () => {
   assert.equal(emu.v('dead_timer'), 0);
   assert.equal(emu.v('noodle_len'), 2);
   matchGolden(emu.idle(2), 'room-patrol');
+});
+
+// The study dungeon's new pieces.
+test('a block shoves a block a go; onto a button, it holds it down', () => {
+  const emu = room(ROOMS.SHOVE);
+  assert.deepEqual([emu.v('blk_x'), emu.v('blk_y')], [10, 10]);
+  matchGolden(emu.idle(2), 'room-block');
+  path(emu, [['RIGHT', 7]]);  // (10, 12), under it
+  turn(emu, 'UP');
+  assert.equal(emu.v('blk_y'), 8, 'shoved a block up');
+  assert.deepEqual([emu.v('head_x'), emu.v('head_y')], [10, 11], 'into where it was');
+  turn(emu, 'UP', 4);  // two more shoves: onto the button
+  assert.equal(emu.v('blk_y'), 4);
+  doorOpens(emu);
+});
+
+test('a block that can\'t go is a wall', () => {
+  const emu = room(ROOMS.SHOVE);
+  u8s(emu, 'blk_y', 0, 14);  // against the near wall
+  path(emu, [['RIGHT', 7]]);  // (10, 12), over it
+  turn(emu, 'DOWN');  // (10, 13)
+  emu.idle(30);
+  assert.equal(emu.v('blk_y'), 14, 'it stays');
+  assert.deepEqual([emu.v('head_x'), emu.v('head_y')], [10, 13], 'parked');
+  assert.equal(emu.v('dead_timer'), 0);
+});
+
+test('a bite breaks a cracked wall open, for good: a secret room beyond', () => {
+  const emu = path(room(ROOMS.SHOVE), [['UP', 4], ['LEFT', 1]]);  // (2, 8)
+  emu.idle(30);
+  assert.equal(emu.v('head_x'), 2, 'the cracked wall parks it');
+  emu.tap('START');
+  matchGolden(emu.idle(2), 'map-crack-hidden');
+  emu.tap('START').idle(2);
+  emu.tap('A');
+  assert.equal(emu.v('sfx_last'), SFX_UNLOCK);
+  matchGolden(emu.idle(2), 'room-crack-bitten');
+  slideIn(emu);
+  assert.equal(emu.v('room_id'), ROOMS.CACHE);
+  assert.equal(emu.v('pot_count'), 12);
+});
+
+test('the last enemy in a "key drop" room leaves the key where it dies', () => {
+  const emu = room(ROOMS.DEN);
+  u8s(emu, 'en_state', 1, 0);  // one left
+  u8s(emu, 'en_state', 0, 2);  // cracked
+  u8s(emu, 'en_cx', 0, 8);  // just ahead
+  u8s(emu, 'en_cy', 0, 8);
+  pin(emu).tap('A');
+  assert.equal(emu.v('en_state'), 0, 'swallowed');
+  assert.deepEqual([emu.v('key_x'), emu.v('key_y')], [8, 8]);
+  doorOpens(emu);
+  assert.equal(emu.v('key_shown'), 1);
+  moves(emu, 2);  // onto it
+  assert.equal(emu.v('keys'), 1);
+});
+
+test('the study dungeon has its own map, and its treasure room clears it', () => {
+  const emu = room(ROOMS.ARRIVAL);
+  emu.tap('START');
+  matchGolden(emu.idle(2), 'map-study');
+  emu.tap('START');
+  const t = room(ROOMS.STUDY_TREASURE);
+  assert.equal(t.v('room_goal'), 1);
 });

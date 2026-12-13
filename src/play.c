@@ -104,6 +104,7 @@ uint8_t noodle_len, noodle_dir, noodle_prev_dir;
 uint8_t head_x, head_y;
 uint8_t gem_x[GEM_MAX], gem_y[GEM_MAX];
 uint8_t pot_on[POT_MAX];
+uint8_t blk_x[BLOCK_MAX], blk_y[BLOCK_MAX];
 uint8_t spawn_timer;  // to the next enemy coming in (rooms that need you longer)
 uint8_t food_kind, gem_count;
 uint16_t slow_timer;
@@ -319,6 +320,13 @@ static uint8_t gem_at(uint8_t x, uint8_t y) {
 static uint8_t pot_at(uint8_t x, uint8_t y) {
     for (uint8_t i = 0; i < pot_count; i++)
         if (pot_on[i] && (uint8_t)(x - pot_cx[i]) < 2 && (uint8_t)(y - pot_cy[i]) < 2) return i + 1;
+    return 0;
+}
+
+// The block covering cell (x, y), as its index + 1 (0: none).
+static uint8_t block_at(uint8_t x, uint8_t y) {
+    for (uint8_t i = 0; i < blk_count; i++)
+        if ((uint8_t)(x - blk_x[i]) < 2 && (uint8_t)(y - blk_y[i]) < 2) return i + 1;
     return 0;
 }
 
@@ -625,7 +633,7 @@ static void drop_gems(uint8_t cx, uint8_t cy, uint8_t n) {
         if (gem_x[i] != 0xFF) none = 0;
     for (uint8_t k = 0; k < 4 && n; k++) {
         uint8_t q = drop_order[k], x = cx + (q & 1), y = cy + (q >> 1);
-        if (!OPEN(x, y) || occupied[CELL(x, y)] || gem_at(x, y) || pot_at(x, y) || (x == key_x && y == key_y)) continue;
+        if (!OPEN(x, y) || occupied[CELL(x, y)] || gem_at(x, y) || pot_at(x, y) || block_at(x, y) || (x == key_x && y == key_y)) continue;
         for (uint8_t i = 0; i < GEM_MAX; i++) {
             if (gem_x[i] != 0xFF) continue;
             gem_x[i] = x;
@@ -763,6 +771,8 @@ static void room_begin(void) {
     memset(gem_x, 0xFF, sizeof(gem_x));
     memset(gem_y, 0xFF, sizeof(gem_y));
     memset(pot_on, 1, sizeof(pot_on));
+    memcpy(blk_x, blk_hx, sizeof(blk_x));
+    memcpy(blk_y, blk_hy, sizeof(blk_y));
     gem_count = 0;
     food_set(GEM_BLUE, 0);
     spawn_timer = SPAWN_FIRST;
@@ -834,7 +844,7 @@ static void next_to(uint8_t x, uint8_t y, uint8_t d) {
 
 // The head can go to (x, y): open floor, not the body, a pot or an armored enemy.
 static uint8_t free_cell(uint8_t x, uint8_t y) {
-    if (!OPEN(x, y) || (occupied[CELL(x, y)] & OCC_BODY) || blade_at(x, y) || pot_at(x, y)) return 0;
+    if (!OPEN(x, y) || (occupied[CELL(x, y)] & OCC_BODY) || blade_at(x, y) || pot_at(x, y) || block_at(x, y)) return 0;
     uint8_t e = enemy_at(x, y);
     return !e || en_state[e - 1] == EN_CRACKED;
 }
@@ -869,6 +879,40 @@ static void crash(void) {
     gfx_set_fade(0);
 }
 
+// Block i can be shoved a block (2 cells) the way d: inside the room, onto
+// nothing (the body, a pot, an enemy, another block, a gem or the key).
+static uint8_t block_can_go(uint8_t i, uint8_t d) {
+    uint8_t x = blk_x[i], y = blk_y[i];
+    switch (d) {
+        case DIR_RIGHT: x += 2; break;
+        case DIR_LEFT: x -= 2; break;
+        case DIR_UP: y -= 2; break;
+        default: y += 2; break;
+    }
+    if (x < ROOM_X0 || x + 1 > room_x1 || y < ROOM_Y0 || y + 1 > room_y1) return 0;
+    for (uint8_t k = 0; k < 4; k++) {
+        uint8_t cx = x + (k & 1), cy = y + (k >> 1), b = block_at(cx, cy);
+        if ((occupied[CELL(cx, cy)] & OCC_BODY) || pot_at(cx, cy) || enemy_at(cx, cy) || gem_at(cx, cy)) return 0;
+        if ((b && b != i + 1) || (cx == key_x && cy == key_y && key_shown)) return 0;
+    }
+    ahead_x = x;  // where it would go
+    ahead_y = y;
+    return 1;
+}
+
+// Shove block i the way d (block_can_go said yes): redraw where it was and is.
+static void block_shove(uint8_t i, uint8_t d) {
+    uint8_t ox = blk_x[i], oy = blk_y[i];
+    block_can_go(i, d);
+    blk_x[i] = ahead_x;
+    blk_y[i] = ahead_y;
+    for (uint8_t k = 0; k < 4; k++) {
+        put_floor(ox + (k & 1), oy + (k >> 1));
+        put_floor(blk_x[i] + (k & 1), blk_y[i] + (k >> 1));
+    }
+    sfx_play(SFX_CLICK);
+}
+
 // Parked with no way out: every cell next to the head is a wall, body or a
 // beetle (the tail's cell counts as open: it moves away as the head moves in;
 // so does a blade's).
@@ -876,6 +920,8 @@ static uint8_t trapped(uint8_t tail) {
     for (uint8_t d = 0; d < 4; d++) {
         ahead(d);
         if (free_cell(ahead_x, ahead_y)) return 0;
+        uint8_t b = block_at(ahead_x, ahead_y);
+        if (b && block_can_go(b - 1, d)) return 0;
         if (OPEN(ahead_x, ahead_y) && !(occupied[CELL(ahead_x, ahead_y)] & OCC_BODY) && blade_at(ahead_x, ahead_y)) return 0;
         if (ahead_x == body_x[tail] && ahead_y == body_y[tail]) return 0;
     }
@@ -1025,6 +1071,19 @@ static void chomp(void) {
             case DIR_UP: y--; break;
             default: y++; break;
         }
+        if (!OPEN(x, y)) {
+            // A cracked wall breaks open, for good.
+            uint8_t d = door_at(x, y);
+            if (d != 0xFF && door_state(d) == DS_CRACKED) {
+                door_unlock(d);
+                door_redraw(d);
+                poof_at(x, y);
+                sfx_play(SFX_UNLOCK);
+                note("A WAY THROUGH");
+                return;
+            }
+            break;
+        }
         uint8_t e = pot_at(x, y);
         if (e) {
             smash_pot(e - 1);
@@ -1062,6 +1121,15 @@ static void take_key(void) {
 static void kill_enemy(uint8_t i) {
     en_state[i] = EN_NONE;
     poof_at(en_cx[i], en_cy[i]);
+    // The room's last one leaves the key (out once the room's solved).
+    if (key_drop && i < en_count) {
+        uint8_t left = 0;
+        for (uint8_t j = 0; j < en_count; j++) left |= en_state[j];
+        if (!left) {
+            key_x = en_cx[i];
+            key_y = en_cy[i];
+        }
+    }
     drop_gems(en_cx[i], en_cy[i], ENEMY_DROP);
     score += EAT_SCORE;
     if (score > best_score) best_score = score;
@@ -1105,6 +1173,12 @@ static void step(void) {
     uint8_t e = door ? 0 : enemy_at(x, y);
     uint8_t occ = occupied[CELL(x, y)];
     uint8_t hazard = !door && (blade_at(x, y) || ((occ & OCC_SPIKE) && spk_state[occ >> 6] == SPK_OUT));
+    // A block: shoved ahead if it can go, else it's a wall.
+    uint8_t b = door ? 0 : block_at(x, y);
+    if (b && block_can_go(b - 1, noodle_dir)) {
+        block_shove(b - 1, noodle_dir);
+        b = 0;
+    }
     // Unless it grows, the tail moves on this step: its cell is free to enter.
     uint8_t grows = grow_pending && noodle_len < NOODLE_MAX;
     uint8_t tail = TAIL();
@@ -1112,7 +1186,7 @@ static void step(void) {
     // gets out of the way (a growing tail would block it for good).
     if (x == body_x[tail] && y == body_y[tail]) grows = 0;
     if (!grows) occupied[CELL(body_x[tail], body_y[tail])] &= ~OCC_BODY;
-    if (hazard || (!door && (!OPEN(x, y) || (occupied[CELL(x, y)] & OCC_BODY) || pot_at(x, y) || (e && en_state[e - 1] != EN_CRACKED)))) {
+    if (hazard || (!door && (!OPEN(x, y) || (occupied[CELL(x, y)] & OCC_BODY) || pot_at(x, y) || b || (e && en_state[e - 1] != EN_CRACKED)))) {
         if (!grows) occupied[CELL(body_x[tail], body_y[tail])] |= OCC_BODY;
         if (ds == DS_LOCKED && keys) {
             keys--;
@@ -1342,7 +1416,15 @@ static uint8_t switches_update(void) {
         else if (f & SW_TAIL) {
             uint8_t t = TAIL();
             p = SW_AT(CELL(body_x[t], body_y[t])) == i + 1;
-        } else p = sw_cover[i] >= sw_need[i];
+        } else {
+            p = sw_cover[i] >= sw_need[i];
+            // A block on a button holds it down.
+            if (!(f & SW_STONES)) {
+                uint8_t k = sw_first[i];
+                for (uint8_t j = 0; j < blk_count; j++)
+                    if (blk_x[j] == sw_cx[k] && blk_y[j] == sw_cy[k]) p = 1;
+            }
+        }
         if (p && !sw_was[i] && !sw_down[i]) press(i);
         sw_was[i] = p;
         if (f & SW_TIMED) {
