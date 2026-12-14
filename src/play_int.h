@@ -18,7 +18,7 @@
 #define GEM_EVERY 5
 #define GEM_FRAMES 360    // 6 s, then it's an ordinary gem
 #define GEM_BLINK 120     // ... blinking for the last 2
-#define GEM_RARE_GROW 2
+#define HEART_EVERY 4    // when long enough: every 4th drop is a heart
 #define GEM_RARE_SCORE 4
 #define GEM_SHRINK_CUT 3  // (never below 3 long)
 #define SLOW_FRAMES 300

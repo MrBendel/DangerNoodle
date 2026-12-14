@@ -45,13 +45,13 @@ static const uint16_t noodle[4] = {ART_NOODLE_PAL};
 #else
 static const uint16_t noodle[4] = {GRASS, C(40, 32, 16), C(232, 184, 48), C(252, 244, 208)};
 #endif
-// Food: a red apple, or with the packs a blue gem; the special gems
+// Gems: blue (the pack's, with the packs); the special gems
 // (GEM_*: src/game.h) are purple, green and gold.
 #ifdef ART_PACK
 static const uint16_t food[4 * 4] = {ART_FOOD_PAL, ART_GEM_RARE_PAL, ART_GEM_SLOW_PAL, ART_GEM_SHRINK_PAL};
 #else
 static const uint16_t food[4 * 4] = {
-    GRASS, C(72, 16, 24), C(216, 48, 48), C(255, 208, 200),
+    GRASS, C(24, 40, 96), C(64, 144, 232), C(208, 240, 255),
     GRASS, C(56, 16, 64), C(184, 72, 200), C(248, 208, 248),
     GRASS, C(16, 56, 24), C(72, 176, 64), C(208, 248, 160),
     GRASS, C(80, 48, 8), C(240, 160, 24), C(255, 236, 120),

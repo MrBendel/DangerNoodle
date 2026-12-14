@@ -138,12 +138,14 @@ const digest = (emu) => emu.until((e) => !gulped(e) && !e.v('grow_pending'), 300
 
 /** Gems on the floor (play.c, gem_x: 0xFF is none). */
 const gems = (emu) => [...Array(8).keys()].filter((i) => emu.read8(emu.symbols.addr('gem_x') + i) !== 0xFF).length;
-/** A gem (slot 0) at cell (x, y). */
-const putGem = (emu, x, y) => {
+/** A gem (slot 0) at cell (x, y); or a heart. */
+const putGem = (emu, x, y, heart = 0) => {
   emu.write8(emu.symbols.addr('gem_x'), x);
   emu.write8(emu.symbols.addr('gem_y'), y);
+  emu.write8(emu.symbols.addr('gem_heart'), heart);
   return emu;
 };
+const putHeart = (emu, x, y) => putGem(emu, x, y, 1);
 
 test('no gems are handed out: the floor starts bare', () => {
   const emu = startGame();
@@ -152,11 +154,20 @@ test('no gems are handed out: the floor starts bare', () => {
   assert.equal(gems(emu), 0);
 });
 
-test('eating a gem scores, and the tail grows when the lump gets down to it', () => {
+test('a gem is a coin: it scores, and the noodle doesn\'t grow', () => {
   const emu = startGame();
   putGem(emu, emu.v('head_x') + 1, emu.v('head_y'));
   moves(emu);
   assert.equal(emu.v('score', 'u16'), 1);
+  assert.equal(gulped(emu) + emu.v('grow_pending'), 0);
+  assert.equal(gems(emu), 0, 'none comes back');
+});
+
+test('a heart is food: the tail grows when the lump gets down to it', () => {
+  const emu = startGame();
+  putHeart(emu, emu.v('head_x') + 1, emu.v('head_y'));
+  moves(emu);
+  assert.equal(emu.v('score', 'u16'), 0, 'no points');
   assert.equal(emu.v('noodle_len'), 3, 'not yet');
   assert.equal(gulped(emu), emu.v('room_food'), 'on its way down');
   assert.equal(gems(emu), 0, 'none comes back');
@@ -185,7 +196,7 @@ test('screen: a lump going down a long body', () => {
   digest(emu);
   const len = emu.v('noodle_len');
   moves(emu.tap('DOWN'));  // round a bend
-  putGem(emu, emu.v('head_x'), emu.v('head_y') + 1);
+  putHeart(emu, emu.v('head_x'), emu.v('head_y') + 1);
   moves(emu);
   assert.equal(gulped(emu), emu.v('room_food'), 'swallowed');
   const k0 = emu.read8(emu.symbols.addr('gl_k'));
@@ -197,9 +208,9 @@ test('screen: a lump going down a long body', () => {
   assert.equal(emu.v('noodle_len'), len + emu.v('room_food'));
 });
 
-/** Eat n times: a gem put right in front of the head before each move. */
+/** Eat n times: a heart put right in front of the head before each move. */
 function grow(emu, n) {
-  for (let i = 0; i < n; i++) moves(putGem(emu, emu.v('head_x') + 1, emu.v('head_y')));
+  for (let i = 0; i < n; i++) moves(putHeart(emu, emu.v('head_x') + 1, emu.v('head_y')));
   return emu;
 }
 
@@ -208,14 +219,14 @@ const GEM_RARE = 1, GEM_SLOW = 2, GEM_SHRINK = 3;
 /** Put a gem of this kind right in front of the head, and eat it. */
 const eatGem = (emu, kind) => {
   emu.write8(emu.symbols.addr('food_kind'), kind);
-  return grow(emu, 1);
+  return moves(putGem(emu, emu.v('head_x') + 1, emu.v('head_y')));
 };
 
 // Pots: the entrance's south-east one is the block at cells (16, 14).
 /** From the entrance's start, to (16, 12): the pot 2 cells below the head. */
 const toPot = (emu) => path(emu, [['RIGHT', 9], ['DOWN', 6]]);
 
-test('a bitten pot smashes and leaves gems; they grow the noodle', () => {
+test('a bitten pot smashes and leaves gems; they score', () => {
   const emu = toPot(startGame());
   assert.deepEqual([emu.v('head_x'), emu.v('head_y')], [16, 12]);
   matchGolden(emu, 'room-pot');
@@ -248,32 +259,39 @@ test('every fifth gem dropped onto a bare floor is special; it blinks, then turn
   assert.equal(emu.v('gem_timer', 'u16'), 0);
 });
 
-test('a purple gem is worth more segments and points', () => {
+test('a purple gem is worth more points', () => {
   const emu = eatGem(startGame(), GEM_RARE);
   assert.equal(emu.v('score', 'u16'), 5);
-  assert.equal(emu.v('noodle_len') + emu.v('grow_pending') + gulped(emu), 3 + emu.v('room_food') + 2);
 });
 
-test('the noodle grows only up to its cap; past it, gems only score', () => {
+test('the noodle grows only up to its cap; past it, a heart is wasted', () => {
   const emu = startGame();
   assert.equal(emu.v('noodle_cap'), 12);
   emu.write8(emu.symbols.addr('noodle_cap'), 4);  // room for one more segment
-  const left = 4 - 3;
-  putGem(emu, emu.v('head_x') + 1, emu.v('head_y'));
+  putHeart(emu, emu.v('head_x') + 1, emu.v('head_y'));
   moves(emu);
-  assert.equal(gulped(emu), Math.min(left, emu.v('room_food')), 'only what fits');
+  assert.equal(gulped(emu), 1, 'only what fits');
   digest(emu);
   assert.equal(emu.v('noodle_len'), 4);
-  putGem(emu, emu.v('head_x') + 1, emu.v('head_y'));
+  putHeart(emu, emu.v('head_x') + 1, emu.v('head_y'));
   moves(emu);
-  assert.equal(emu.v('score', 'u16'), 2, 'it still scores');
   assert.equal(gulped(emu) + emu.v('grow_pending'), 0, 'full: nothing to grow');
   moves(emu, 4);
   assert.equal(emu.v('noodle_len'), 4);
 });
 
+test('drops: hearts while the noodle is short of what the room needs, then every fourth', () => {
+  const emu = toPot(startGame());  // 3 long; the entrance needs 3
+  emu.write8(emu.symbols.addr('room_need'), 4);  // one short
+  emu.tap('A');
+  const heart = (i) => emu.read8(emu.symbols.addr('gem_heart') + i);
+  assert.equal(gems(emu), 2);
+  assert.deepEqual([heart(0), heart(1)], [1, 0], 'a heart makes it up; then a gem');
+  matchGolden(emu.idle(30), 'room-heart');
+});
+
 test('a gold gem takes segments off the tail', () => {
-  const emu = eatGem(startGame(), GEM_RARE);
+  const emu = grow(startGame(), 3);
   emu.tap('DOWN');
   digest(emu);
   const len = emu.v('noodle_len');

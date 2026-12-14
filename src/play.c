@@ -52,7 +52,8 @@ uint16_t test_seed;
 uint16_t score, best_score;
 uint8_t noodle_len, noodle_dir, noodle_prev_dir;
 uint8_t head_x, head_y;
-uint8_t gem_x[GEM_MAX], gem_y[GEM_MAX];
+uint8_t gem_x[GEM_MAX], gem_y[GEM_MAX], gem_heart[GEM_MAX];
+uint8_t drop_count;  // drops so far (every HEART_EVERY-th is a heart)
 uint8_t pot_on[POT_MAX];
 uint8_t blk_x[BLOCK_MAX], blk_y[BLOCK_MAX];
 uint8_t spawn_timer;  // to the next enemy coming in (rooms that need you longer)
@@ -419,9 +420,22 @@ static void gem_update(void) {
     pal_dirty = 1;
 }
 
-// Gems dropped in the 16x16 block at cell (cx, cy): up to n, on its cells that
-// are bare floor (not the body, a switch, a pot, the key or another gem). If the
-// floor had none and enough have dropped since the last special, they're special.
+// The next drop a heart? Yes while the noodle (with what's on its way down and
+// the hearts already on the floor) is shorter than the room needs; never if
+// that's its cap; else every HEART_EVERY-th drop.
+static uint8_t heart_next(void) {
+    uint8_t have = noodle_len + grow_pending + gulp_total();
+    for (uint8_t i = 0; i < GEM_MAX; i++)
+        if (gem_x[i] != 0xFF && gem_heart[i]) have += room_food;
+    if (have >= noodle_cap) return 0;
+    if (have < room_need) return 1;
+    return (drop_count & (HEART_EVERY - 1)) == 0;
+}
+
+// Drops (gems, or hearts: heart_next) in the 16x16 block at cell (cx, cy): up
+// to n, on its cells that are bare floor (not the body, a switch, a pot, the key
+// or another drop). If the floor had none and enough gems have dropped since the
+// last special, they're special.
 static const uint8_t drop_order[4] = {0, 3, 1, 2};  // TL, BR, TR, BL
 static void drop_gems(uint8_t cx, uint8_t cy, uint8_t n) {
     uint8_t none = 1;
@@ -434,9 +448,13 @@ static void drop_gems(uint8_t cx, uint8_t cy, uint8_t n) {
             if (gem_x[i] != 0xFF) continue;
             gem_x[i] = x;
             gem_y[i] = y;
-            put(x, y, T_FOOD, PLAY_PAL_FOOD);
+            drop_count++;
+            if ((gem_heart[i] = heart_next())) put(x, y, T_HEART, PLAY_PAL_HEART);
+            else {
+                put(x, y, T_FOOD, PLAY_PAL_FOOD);
+                gem_count++;
+            }
             n--;
-            gem_count++;
             break;
         }
     }
@@ -569,6 +587,7 @@ static void room_begin(void) {
         occupied[CELL(body_x[i], body_y[i])] |= OCC_BODY;
     memset(gem_x, 0xFF, sizeof(gem_x));
     memset(gem_y, 0xFF, sizeof(gem_y));
+    memset(gem_heart, 0, sizeof(gem_heart));
     memset(pot_on, 1, sizeof(pot_on));
     memcpy(blk_x, blk_hx, sizeof(blk_x));
     memcpy(blk_y, blk_hy, sizeof(blk_y));
@@ -596,6 +615,7 @@ void play_enter(void) BANKED {
         keys = 0;
         score = 0;
         noodle_cap = START_CAP;
+        drop_count = 0;
         food_eaten = 0;
         step_delay = START_DELAY;
         entry_side = 0xFF;
@@ -1050,44 +1070,45 @@ static void step(void) {
     if (e) kill_enemy(e - 1);  // cracked: the head finishes it
     if (key_shown && x == key_x && y == key_y) take_key();
     if (ate) {
-        gem_x[ate - 1] = gem_y[ate - 1] = 0xFF;
-        // A gem is worth room_food segments, down the body to the tail.
-        uint8_t n = room_food;
-        score++;
-        switch (food_kind) {
-            case GEM_RARE:
-                n += GEM_RARE_GROW;
-                score += GEM_RARE_SCORE;
-                note("RARE GEM");
-                break;
-            case GEM_SLOW:
-                slow_timer = SLOW_FRAMES;
-                note("TIME SLOWS");
-                break;
-            case GEM_SHRINK: {
-                // Off the tail (not a hit: no flash, and it isn't counted).
-                grow_pending = n = 0;
-                memset(gl_n, 0, sizeof(gl_n));
-                uint8_t m = noodle_len > 3 + GEM_SHRINK_CUT ? GEM_SHRINK_CUT : noodle_len - 3;
-                if ((int8_t)m > 0) {
-                    uint8_t c = cuts;
-                    cut(TAIL() + m - 1);
-                    cuts = c;
-                }
-                note("SHRUNK");
-                break;
-            }
-        }
-        // Up to the cap: the rest is only points.
-        if (n) {
+        uint8_t i = ate - 1;
+        gem_x[i] = gem_y[i] = 0xFF;
+        if (gem_heart[i]) {
+            // A heart is food: room_food segments, down the body to the tail,
+            // up to the cap.
+            gem_heart[i] = 0;
             uint8_t have = noodle_len + grow_pending + gulp_total();
-            uint8_t room = have < noodle_cap ? noodle_cap - have : 0;
-            if (n > room) {
-                n = room;
-                if (!n) note("FULL");
+            uint8_t n = have < noodle_cap ? noodle_cap - have : 0;
+            if (n > room_food) n = room_food;
+            if (n) gulp(n);
+            else note("FULL");
+        } else {
+            // A gem is a coin.
+            score++;
+            switch (food_kind) {
+                case GEM_RARE:
+                    score += GEM_RARE_SCORE;
+                    note("RARE GEM");
+                    break;
+                case GEM_SLOW:
+                    slow_timer = SLOW_FRAMES;
+                    note("TIME SLOWS");
+                    break;
+                case GEM_SHRINK: {
+                    // Off the tail (not a hit: no flash, and it isn't counted).
+                    grow_pending = 0;
+                    memset(gl_n, 0, sizeof(gl_n));
+                    uint8_t m = noodle_len > 3 + GEM_SHRINK_CUT ? GEM_SHRINK_CUT : noodle_len - 3;
+                    if ((int8_t)m > 0) {
+                        uint8_t c = cuts;
+                        cut(TAIL() + m - 1);
+                        cuts = c;
+                    }
+                    note("SHRUNK");
+                    break;
+                }
             }
+            hud_score();
         }
-        if (n) gulp(n);
         if (score > best_score) best_score = score;
         if (++food_eaten == FOOD_PER_SPEEDUP) {
             food_eaten = 0;

@@ -289,5 +289,15 @@ held-button boost costs nothing now and can become the Dash item later.
 
 The noodle grows only up to `noodle_cap` (`START_CAP`, 12, for now): its health
 bar's size, like Zelda's heart containers. The longest room needs 11. A gem past
-the cap still scores, and the HUD says FULL. Rescues will raise the cap later
+the cap is wasted (the HUD says FULL). Rescues will raise the cap later
 (the design's "growing up"); save files will keep it.
+
+## Coins and hearts (2026-12-13)
+
+Drops work like Zelda's rupees and hearts. A gem is a coin: it only scores
+(the special gems keep their effects). A heart (`gem_heart`, `T_HEART`, in the
+spikes' red) is food: it grows the noodle `room_food` segments, up to the cap.
+A drop is a heart while the noodle, counting what's on its way down and the
+hearts already on the floor, is shorter than the room needs; otherwise every
+`HEART_EVERY`-th drop (4) is one, and none drop once it's at the cap. The
+placeholder gem is now a blue gem, not the old apple.

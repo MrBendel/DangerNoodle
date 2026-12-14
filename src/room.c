@@ -369,6 +369,10 @@ static uint8_t cell(uint8_t x, uint8_t y) {
     if (x >= ROOM_X0 && x <= room_x1 && y >= ROOM_Y0 && y <= room_y1) {
         for (uint8_t i = 0; i < GEM_MAX; i++) {
             if (x == gem_x[i] && y == gem_y[i]) {
+                if (gem_heart[i]) {
+                    cell_attr = PLAY_PAL_HEART;
+                    return T_HEART;
+                }
                 cell_attr = PLAY_PAL_FOOD;
                 return T_FOOD;
             }

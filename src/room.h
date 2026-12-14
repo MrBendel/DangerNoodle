@@ -50,6 +50,8 @@
 #define T_CRACK_UP (SCENE_TILES + 75)    // a cracked wall where a door could be: the back wall's (left half; flip: right)
 #define T_CRACK_DOWN (SCENE_TILES + 76)  // ... the near wall's
 #define T_CRACK_SIDE (SCENE_TILES + 77)  // ... a side wall's (top half; flip Y: bottom)
+#define T_HEART (SCENE_TILES + 78)       // a heart dropped on the floor (food), in the spikes' red
+#define PLAY_PAL_HEART PLAY_PAL_SPIKE
 // Pots (and blocks) share a palette (all eight are taken): the placeholder's clay bricks, or
 // with the packs the switches' stone (so they glow too once the room's solved).
 #ifdef ART_PACK

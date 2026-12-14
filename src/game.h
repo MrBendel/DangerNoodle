@@ -161,10 +161,14 @@ extern uint8_t noodle_len;   // segments, the head included
 extern uint8_t noodle_dir;   // DIR_*: the way the head last moved
 extern uint8_t noodle_prev_dir;  // DIR_*: the way it went before its last turn
 extern uint8_t head_x, head_y;  // in cells
-// Gems on the floor (gem_x 0xFF: none). Nothing hands them out: killed enemies
-// and smashed pots drop them, a few at a time.
+// Drops on the floor (gem_x 0xFF: none). Nothing hands them out: killed enemies
+// and smashed pots drop them, a few at a time. Like Zelda's rupees and hearts,
+// each is a gem (a coin: it scores) or a heart (gem_heart: food, it grows the
+// noodle room_food segments, up to its cap). Hearts drop while the noodle is
+// shorter than the room needs, else every HEART_EVERY-th drop, never when full.
 #define GEM_MAX 8
-extern uint8_t gem_x[GEM_MAX], gem_y[GEM_MAX];
+extern uint8_t gem_x[GEM_MAX], gem_y[GEM_MAX], gem_heart[GEM_MAX];
+extern uint8_t drop_count;
 // Pots: 16x16 blocks (their top-left cell) that stop the noodle like a wall;
 // bite one to smash it. They're back each time you come into the room.
 #define POT_MAX 8
@@ -179,9 +183,9 @@ extern uint8_t key_drop;
 // What the gems on the floor are (all one kind at a time). Every GEM_EVERY-th
 // gem dropped, if the floor has no others, is a special one, for GEM_FRAMES
 // (blinking at the end) before it turns blue:
-//   GEM_RARE (purple)  worth GEM_RARE_GROW more segments and GEM_RARE_SCORE more points
+//   GEM_RARE (purple)  worth GEM_RARE_SCORE more points
 //   GEM_SLOW (green)   everything but the noodle runs at half speed for SLOW_FRAMES
-//   GEM_SHRINK (gold)  takes GEM_SHRINK_CUT segments off the tail instead of adding one
+//   GEM_SHRINK (gold)  takes GEM_SHRINK_CUT segments off the tail
 #define GEM_BLUE 0
 #define GEM_RARE 1
 #define GEM_SLOW 2

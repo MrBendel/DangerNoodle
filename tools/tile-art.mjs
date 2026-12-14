@@ -178,16 +178,29 @@ const lump16 = [
 ];
 /** Upside down: a down-facing piece faces up (8x16 sprites can't flip in Y alone). */
 const flipY = (t) => [...t].reverse();
-// Food: 1 outline and stem, 2 skin, 3 shine.
+// A gem (a coin: it scores): 1 outline, 2 body, 3 shine. (T_FOOD: it was an
+// apple once.)
 const food = [
-  '...1....',
-  '....1...',
-  '.111111.',
-  '12322221',
-  '13222221',
-  '12222221',
-  '.122221.',
+  '........',
   '..1111..',
+  '.133221.',
+  '13322221',
+  '.122221.',
+  '..1221..',
+  '...11...',
+  '........',
+];
+// A heart (food: it grows the noodle), in the spikes' palette: 1 shine, 2 the
+// dark, 3 red.
+const heart = [
+  '.22.22..',
+  '2332332.',
+  '2133332.',
+  '2333332.',
+  '.23332..',
+  '..232...',
+  '...2....',
+  '........',
 ];
 
 /**
@@ -476,6 +489,7 @@ export const BOARD_TILES = [
   ...quarters(pot, 'pot'),  // T_POT: TL TR BL BR
   ...quarters(block, 'block'),  // T_BLOCK
   cracked(wallFace, CRACK), cracked(wallBottom, CRACK), cracked(wallEdge, CRACK_SIDE),  // T_CRACK_UP, _DOWN, _SIDE
+  heart,  // T_HEART
 ];
 const PACK_FIRST = BOARD_TILES.length;
 BOARD_TILES.push(...Object.values(PACK_ONLY));
