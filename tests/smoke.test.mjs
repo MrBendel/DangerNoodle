@@ -254,6 +254,24 @@ test('a purple gem is worth more segments and points', () => {
   assert.equal(emu.v('noodle_len') + emu.v('grow_pending') + gulped(emu), 3 + emu.v('room_food') + 2);
 });
 
+test('the noodle grows only up to its cap; past it, gems only score', () => {
+  const emu = startGame();
+  assert.equal(emu.v('noodle_cap'), 12);
+  emu.write8(emu.symbols.addr('noodle_cap'), 4);  // room for one more segment
+  const left = 4 - 3;
+  putGem(emu, emu.v('head_x') + 1, emu.v('head_y'));
+  moves(emu);
+  assert.equal(gulped(emu), Math.min(left, emu.v('room_food')), 'only what fits');
+  digest(emu);
+  assert.equal(emu.v('noodle_len'), 4);
+  putGem(emu, emu.v('head_x') + 1, emu.v('head_y'));
+  moves(emu);
+  assert.equal(emu.v('score', 'u16'), 2, 'it still scores');
+  assert.equal(gulped(emu) + emu.v('grow_pending'), 0, 'full: nothing to grow');
+  moves(emu, 4);
+  assert.equal(emu.v('noodle_len'), 4);
+});
+
 test('a gold gem takes segments off the tail', () => {
   const emu = eatGem(startGame(), GEM_RARE);
   emu.tap('DOWN');

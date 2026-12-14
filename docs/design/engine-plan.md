@@ -284,3 +284,10 @@ The smallest slice that tests the dungeon rules:
 
 The boost question decides the input map early: in dungeons A and B are both free, so a
 held-button boost costs nothing now and can become the Dash item later.
+
+## A cap on length (2026-12-13)
+
+The noodle grows only up to `noodle_cap` (`START_CAP`, 12, for now): its health
+bar's size, like Zelda's heart containers. The longest room needs 11. A gem past
+the cap still scores, and the HUD says FULL. Rescues will raise the cap later
+(the design's "growing up"); save files will keep it.

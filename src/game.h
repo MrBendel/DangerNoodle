@@ -149,6 +149,10 @@ extern uint8_t bl_x[BLADE_MAX], bl_y[BLADE_MAX], bl_state[BLADE_MAX];
 #define DIR_DOWN 3
 
 #define NOODLE_MAX 250  // segments, at most (the body ring holds 256)
+// The longest it can grow: its health bar's size, like Zelda's heart containers.
+// Gems past it still score but don't grow it. Later, each rescue raises it.
+#define START_CAP 12
+extern uint8_t noodle_cap;
 
 extern uint16_t game_seed;   // the RNG seed this game started from
 extern uint16_t test_seed;   // tests set it (nonzero) to start on a known seed

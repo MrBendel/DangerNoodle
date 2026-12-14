@@ -71,6 +71,7 @@ uint8_t exit_side, exit_off;  // the door it went through (DIR_*), and which hal
 uint8_t play_fresh;     // a new game: the dungeon starts over (title.c sets it)
 uint8_t entry_side = 0xFF, entry_off;
 uint8_t carry_len;      // the length it brings into the next room
+uint8_t noodle_cap;     // the longest it can grow (START_CAP for now)
 uint8_t name_timer;     // the HUD shows a note (at first the room's name) while this counts down
 const char *hud_note;
 char room_title[ROOM_NAME_MAX + 1];
@@ -594,6 +595,7 @@ void play_enter(void) BANKED {
         memset(key_got, 0, sizeof(key_got));
         keys = 0;
         score = 0;
+        noodle_cap = START_CAP;
         food_eaten = 0;
         step_delay = START_DELAY;
         entry_side = 0xFF;
@@ -1074,6 +1076,15 @@ static void step(void) {
                 }
                 note("SHRUNK");
                 break;
+            }
+        }
+        // Up to the cap: the rest is only points.
+        if (n) {
+            uint8_t have = noodle_len + grow_pending + gulp_total();
+            uint8_t room = have < noodle_cap ? noodle_cap - have : 0;
+            if (n > room) {
+                n = room;
+                if (!n) note("FULL");
             }
         }
         if (n) gulp(n);
