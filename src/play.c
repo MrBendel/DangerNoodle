@@ -42,60 +42,10 @@
 #include "board.h"
 #include "noodle_spr.h"
 #include "skeleton.h"
+#include "play_int.h"
 
-#define START_LEN 3     // it grows out to the room's start length as it moves
-#define START_DELAY 16  // frames a move at first: a slow, steady beat
-#define MIN_DELAY 8
-#define FOOD_PER_SPEEDUP 4
-// Special gems (src/game.h).
-#define GEM_EVERY 5
-#define GEM_FRAMES 360    // 6 s, then it's an ordinary gem
-#define GEM_BLINK 120     // ... blinking for the last 2
-#define GEM_RARE_GROW 2
-#define GEM_RARE_SCORE 4
-#define GEM_SHRINK_CUT 3  // (never below 3 long)
-#define SLOW_FRAMES 300
-// The special picked by the hardware's divider (the moment it's placed), so
-// the random number sequence the rooms run on stays as it was.
-static const uint8_t gem_pick[4] = {GEM_RARE, GEM_SLOW, GEM_SHRINK, GEM_SLOW};
-#define DEATH_FRAMES 60  // the crash shows this long before the room starts again
-#define EXIT_FRAMES 10   // the head slides into the doorway, then the next room
-#define SLIDE_SPEED 4    // px a frame the next room slides in (a screen: 40 frames)
-#define NAME_FRAMES 120  // the HUD shows the room's name this long
-#define TIMED_FRAMES 240 // a timed button stays down this long after the body leaves
-// Beetles.
-#define ENEMY_BEAT 40     // frames between its steps (a block, 16 px)
-#define BITE_EVERY 180    // frames between bites (a real-time clock, not the noodle's)
-#define BITE_WARN 40      // it turns red this long before biting, and stands still
-#define CRACK_FRAMES 240  // cracked this long before its shell hardens again
-#define CRACK_WARN 90     // it flashes when its time is nearly up
-#define CHOMP_COOL 24     // frames from one bite (A) to the next
-#define CHOMP_LUNGE 8     // the head snaps forward for this many of them
-#define CHOMP_REACH 2     // cells ahead of the head a bite reaches
-// Skeletons.
-#define THROW_EVERY 120   // frames from one throw to the next it can make
-#define THROW_WIND 24     // frames it winds up (flashing) before the bone goes
-#define BONE_SPEED 2      // px a frame
-#define SKULL_FIRST 32    // bitten, its skull hops off after this many frames
-#define SKULL_BEAT 24     // ... then a hop (a block) this often
-#define SKULL_SHAKE 60    // it shakes in place this long before it gets up again
-#define SKULL_RISE 12     // ... the last of them getting up
-#define POOF_STEP 6       // frames each of the puff's three frames shows
-#define ENEMY_DROP 2      // gems a killed enemy leaves
-#define POT_DROP 2        // ... and a smashed pot
-#define SPAWN_FIRST 90    // frames into a room before an enemy comes (if it's needed)
-#define SPAWN_EVERY 180   // ... then one this often, while there's room for it
-#define EAT_SCORE 5
-// Hazards (game.h).
-#define SPIKE_PERIOD 180  // frames: each run fires once a period
-#define SPIKE_WARN 120    // ... glowing red from here
-#define SPIKE_OUT 150     // ... and out from here to the end of the period
-#define BLADE_WIND 12     // frames it shudders before it goes
-#define BLADE_SPEED 2     // px a frame out (and 1 back)
-#define BLADE_REST 60     // frames at home before it can go again
-#define PATROL_PAUSE 20   // frames a patrol waits at each end of its run
-#define HURT_FRAMES 48    // after a hit: flashing, and safe from another
-#define WIGGLE_FRAMES 16  // ... and the screen wiggles this long
+static void hurt_end(void);
+
 
 uint16_t game_seed;
 uint16_t test_seed;
@@ -137,6 +87,8 @@ uint8_t sw_next;           // the next button in turn (SW_ORDER)
 
 // Beetles.
 uint8_t en_state[ENEMY_MAX];
+uint8_t en_own[ENEMY_MAX];
+uint8_t en_hp[ENEMY_MAX];
 uint8_t en_timer[ENEMY_MAX];  // to its next step; cracked: to hardening
 uint8_t en_bite[ENEMY_MAX];   // to its next bite
 uint8_t en_held[ENEMY_MAX];   // the body is touching it: it freezes, trembling
@@ -150,9 +102,6 @@ uint8_t bn_on[ENEMY_MAX], bn_x[ENEMY_MAX], bn_y[ENEMY_MAX], bn_dir[ENEMY_MAX];
 // The puff a skull goes up in when it's bitten again: frames to go (0: none),
 // and the skull's 16x16 box's top-left (room px).
 uint8_t poof_timer, poof_x, poof_y;
-// The skeleton's frames and animations (build/gen/skeleton.h), copied to RAM:
-// they're read every frame.
-static uint8_t sk_frames[SKELETON_FRAME_COUNT * 4], sk_anims[SKELETON_ANIM_COUNT * 2];
 
 // Hazards.
 uint8_t spike_clock;  // frames into SPIKE_PERIOD
@@ -161,35 +110,12 @@ uint8_t bl_dir[BLADE_MAX], bl_timer[BLADE_MAX];
 uint8_t head_face;  // the way the head looks: DIR_RIGHT or DIR_LEFT (the last it went)
 uint8_t cuts;  // times a hazard (or a beetle) has cut the body
 uint8_t hurt_timer;  // frames left flashing (safe from hits) after one
-static void hurt_end(void);
 
-// Sprites (8x16 mode): the head (16x16: two), the tail tip (the art in the top
-// half), and two per enemy (its left column, and the right).
-#define SPR_HEAD 0
-#define SPR_TAIL 2
-#define SPR_ENEMY 3
-#define S_HEAD 0    // facing right: its left column, then (+2) its right; left flips
-#define S_TAIL_R 4  // the tip whose body goes on to the right
-#define S_TAIL_D 6
-#define S_TAIL_U 8
-#define S_BEETLE 10  // its legs' other step at +2, cracked at +4
-#define S_BLADE 16
-#define SPR_BLADE (SPR_ENEMY + 2 * ENEMY_MAX)
-#define SPR_BONE (SPR_BLADE + 2 * BLADE_MAX)
-#define SPR_GULP (SPR_BONE + 2 * ENEMY_MAX)
-#define S_GULP 18   // a swallowed lump, 16x16: its left column, then (+2) its right
-#define SPR_POOF (SPR_GULP + 2 * GULP_MAX)  // 32x16: four
-// The skeleton's sprite tiles, after the noodle's (8x16 mode: an even tile).
-#define S_SKELETON ((NOODLE_SPR_TILE_COUNT + 1) & ~1)
-#if S_SKELETON + SKELETON_COLUMN_COUNT * 2 > 128
-#error "skeleton sprite tiles run into the background's (0x8800)"
-#endif
 // The slide: frames since the last move (up to step_delay), and how far (px)
 // the ends have moved by then. Each move is a step on a beat, like a roguelike's
 // turns: the ends ease in and out of the move over its first 6 frames, then
 // rest until the next (MIN_DELAY keeps a rest even at top speed).
 uint8_t slide_k;
-static const uint8_t slide_px[START_DELAY + 1] = {0, 1, 2, 4, 6, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8};
 // Where each end came from, as a step back from its cell (-1, 0, 1).
 int8_t head_bx, head_by, tail_bx, tail_by;
 uint8_t move_dir;  // the way the head went on its last move
@@ -201,17 +127,10 @@ uint8_t chomp_timer;  // to the next bite (A): see chomp()
 uint8_t body_x[256], body_y[256];
 uint8_t body_i;
 // Each cell's body and switch bits (game.h).
-#define OCC_BODY 1
-#define SW_AT(c) ((occupied[c] >> 1) & 15)
 uint8_t occupied[ROOM_TH_MAX << 5];
 // Turns pressed but not yet made (so a quick RIGHT, DOWN both count).
 uint8_t dir_queue[2], dir_queued;
 
-#define CELL(x, y) (((uint16_t)(y) << 5) | (x))
-#define VIEW_PX_W 160  // the playfield
-#define VIEW_PX_H (PLAYFIELD_TH * 8)
-#define OPEN(x, y) ((x) >= ROOM_X0 && (x) <= room_x1 && (y) >= ROOM_Y0 && (y) <= room_y1)
-#define TAIL() ((uint8_t)(body_i - noodle_len + 1))
 
 static void cover_in(uint8_t x, uint8_t y);
 
@@ -219,8 +138,6 @@ static void cover_in(uint8_t x, uint8_t y);
 // it gets there. A lump sits at ring index gl_k, gl_f px on toward the tail
 // (the body's cells stay put on screen while the noodle moves, so it slides
 // down them); gl_n is what it's worth in segments (0: none).
-#define GULP_MAX 3
-#define GULP_SPEED 2  // px a frame
 uint8_t gl_k[GULP_MAX], gl_f[GULP_MAX], gl_n[GULP_MAX];
 static void gulp(uint8_t n) {
     for (uint8_t i = 0; i < GULP_MAX; i++) {
@@ -247,7 +164,7 @@ static void gulp_update(void) {
     }
 }
 // Segments swallowed, still on the way down.
-static uint8_t gulp_total(void) {
+uint8_t gulp_total(void) BANKED {
     uint8_t n = 0;
     for (uint8_t i = 0; i < GULP_MAX; i++) n += gl_n[i];
     return n;
@@ -302,24 +219,10 @@ static void sw_redraw(uint8_t i) {
     }
 }
 
-// The beetle at cell (x, y), as its index + 1 (0: none).
-static uint8_t enemy_at(uint8_t x, uint8_t y) {
-    for (uint8_t i = 0; i < ENEMY_MAX; i++)
-        if (en_state[i] && (uint8_t)(x - en_cx[i]) < 2 && (uint8_t)(y - en_cy[i]) < 2) return i + 1;
-    return 0;
-}
-
 // The gem at cell (x, y), as its index + 1 (0: none).
 static uint8_t gem_at(uint8_t x, uint8_t y) {
     for (uint8_t i = 0; i < GEM_MAX; i++)
         if (gem_x[i] == x && gem_y[i] == y) return i + 1;
-    return 0;
-}
-
-// The pot (still whole) covering cell (x, y), as its index + 1 (0: none).
-static uint8_t pot_at(uint8_t x, uint8_t y) {
-    for (uint8_t i = 0; i < pot_count; i++)
-        if (pot_on[i] && (uint8_t)(x - pot_cx[i]) < 2 && (uint8_t)(y - pot_cy[i]) < 2) return i + 1;
     return 0;
 }
 
@@ -374,14 +277,6 @@ static uint8_t dir_to(uint8_t x, uint8_t y, uint8_t nx, uint8_t ny) {
     if (nx > x) return DIR_RIGHT;
     if (nx < x) return DIR_LEFT;
     return ny < y ? DIR_UP : DIR_DOWN;
-}
-
-// A sprite at room pixel (px, py), hidden off screen.
-static void place(uint8_t n, uint8_t px, uint8_t py) {
-    int16_t sx = (int16_t)px - view_x;
-    int16_t sy = (int16_t)py - view_y;
-    if (sx <= -8 || sx >= 160 || sy <= -8 || sy >= HUD_WY) move_sprite(n, 0, 0);
-    else move_sprite(n, (uint8_t)(sx + 8), (uint8_t)(sy + 16));
 }
 
 // The head and tail sprites, part way along their slide. After the camera, so
@@ -442,106 +337,6 @@ static void noodle_draw(void) {
     }
 }
 
-// Sprites n and n + 1 at room px (px, py): frame f of the skeleton's sheet
-// (its bone's too).
-static void sk_show(uint8_t n, uint8_t f, uint8_t pal, uint8_t px, uint8_t py) {
-    const uint8_t *fr = &sk_frames[f << 2];
-    set_sprite_tile(n, S_SKELETON + (fr[0] << 1));
-    set_sprite_prop(n, pal | fr[1]);
-    set_sprite_tile(n + 1, S_SKELETON + (fr[2] << 1));
-    set_sprite_prop(n + 1, pal | fr[3]);
-    place(n, px, py);
-    place(n + 1, px + 8, py);
-}
-// A skeleton's walk and throw, by the way it faces (DIR_*).
-static const uint8_t sk_walk[4] = {SKELETON_ANIM_WALK_RIGHT, SKELETON_ANIM_WALK_LEFT, SKELETON_ANIM_WALK_UP, SKELETON_ANIM_WALK_DOWN};
-static const uint8_t sk_throw[4] = {SKELETON_ANIM_THROW_RIGHT, SKELETON_ANIM_THROW_LEFT, SKELETON_ANIM_THROW_UP, SKELETON_ANIM_THROW_DOWN};
-// A skull's hop: px up, by frames into it (it slides a block meanwhile).
-static const uint8_t skull_hop[] = {0, 3, 5, 6, 6, 5, 3, 0};
-
-// The enemies, sliding a block at a time. A beetle: its shell (red before a
-// bite), or soft once cracked (flashing as it hardens). A skeleton: walking
-// (striding while it slides), winding up to throw (flashing red), or, bitten,
-// its skull hopping about (shaking, then getting up, when its time's nearly
-// up). Held by the body, either trembles.
-static void enemies_draw(void) {
-    for (uint8_t i = 0; i < ENEMY_MAX; i++) {
-        uint8_t n = SPR_ENEMY + (i << 1);
-        if (!en_state[i]) {
-            move_sprite(n, 0, 0);
-            move_sprite(n + 1, 0, 0);
-            continue;
-        }
-        uint8_t k = en_k[i] > START_DELAY ? START_DELAY : en_k[i];
-        uint8_t back = 16 - (slide_px[k] << 1);
-        uint8_t px = (en_cx[i] << 3) + en_bx[i] * back, py = (en_cy[i] << 3) + en_by[i] * back;
-        if (en_held[i] && en_state[i] == EN_ARMORED && ((uint8_t)frame_count & 4)) px++;  // trembling
-        uint8_t tile, pal;
-        if (en_kind[i] == EK_SKELETON) {
-            pal = SPR_PAL_STEEL;
-            if (en_state[i] == EN_CRACKED) {
-                tile = sk_anims[SKELETON_ANIM_SKULL << 1];
-                if (en_timer[i] < SKULL_RISE) tile++;  // getting up
-                else if (en_timer[i] < SKULL_SHAKE) px += (uint8_t)frame_count & 2 ? 1 : -1;
-                else if (k < sizeof skull_hop) py -= skull_hop[k];
-            } else if (en_throw[i]) {
-                tile = sk_anims[sk_throw[en_face[i]] << 1] + (en_throw[i] <= THROW_WIND / 3);
-                if (en_throw[i] & 4) pal = SPR_PAL_ANGRY;
-            } else {
-                tile = sk_anims[sk_walk[en_face[i]] << 1];
-                if (en_k[i] < 10) tile += 1 + (en_step[i] & 1);  // a stride while it steps
-            }
-            sk_show(n, tile, pal, px, py);
-            continue;
-        }
-        if (en_state[i] == EN_CRACKED) {
-            tile = S_BEETLE + 4;
-            pal = en_timer[i] < CRACK_WARN && (en_timer[i] & 8) ? SPR_PAL_BEETLE : SPR_PAL_SOFT;
-        } else {
-            tile = S_BEETLE + ((en_step[i] & 1) << 1);
-            pal = en_bite[i] < BITE_WARN && (en_bite[i] & 4) ? SPR_PAL_ANGRY : SPR_PAL_BEETLE;
-        }
-        set_sprite_tile(n, tile);
-        set_sprite_tile(n + 1, tile);
-        set_sprite_prop(n, pal);
-        set_sprite_prop(n + 1, pal | S_FLIPX);
-        place(n, px, py);
-        place(n + 1, px + 8, py);
-    }
-}
-
-// The skeletons' bones in flight, spinning.
-static void bones_draw(void) {
-    uint8_t f = sk_anims[SKELETON_ANIM_BONE << 1] + (((uint8_t)frame_count >> 2) & 3);
-    for (uint8_t i = 0; i < ENEMY_MAX; i++) {
-        uint8_t n = SPR_BONE + (i << 1);
-        if (!bn_on[i]) {
-            move_sprite(n, 0, 0);
-            move_sprite(n + 1, 0, 0);
-            continue;
-        }
-        sk_show(n, f, SPR_PAL_STEEL, bn_x[i], bn_y[i]);
-    }
-}
-
-// The puff (POOF_STEP frames each of three), 32x16 over the skull's box: the
-// right half as drawn, the left mirrored.
-static void poof_draw(void) {
-    if (!poof_timer) {
-        for (uint8_t n = SPR_POOF; n < SPR_POOF + 4; n++) move_sprite(n, 0, 0);
-        return;
-    }
-    const uint8_t *fr = &sk_frames[(sk_anims[SKELETON_ANIM_POOF << 1] + (poof_timer > 2 * POOF_STEP ? 0 : poof_timer > POOF_STEP ? 1 : 2)) << 2];
-    for (uint8_t c = 0; c < 2; c++) {
-        uint8_t t = S_SKELETON + (fr[c << 1] << 1), f = fr[(c << 1) + 1];
-        set_sprite_tile(SPR_POOF + 2 + c, t);  // the right half: columns 0, 1
-        set_sprite_prop(SPR_POOF + 2 + c, SPR_PAL_STEEL | f);
-        place(SPR_POOF + 2 + c, poof_x + 8 + (c << 3), poof_y);
-        set_sprite_tile(SPR_POOF + 1 - c, t);  // the left: mirrored
-        set_sprite_prop(SPR_POOF + 1 - c, SPR_PAL_STEEL | (f ^ S_FLIPX));
-        place(SPR_POOF + 1 - c, poof_x - (c << 3), poof_y);
-    }
-}
 
 // The blades: steel, red while they shudder before they go.
 static void blades_draw(void) {
@@ -679,6 +474,7 @@ static void room_begin(void) {
     sw_next = 1;
     for (uint8_t i = 0; i < ENEMY_MAX; i++) {
         en_state[i] = !done && i < en_count ? EN_ARMORED : EN_NONE;
+        en_own[i] = i < en_count;
         en_timer[i] = ENEMY_BEAT;
         en_bite[i] = BITE_EVERY;
         en_held[i] = en_k[i] = en_step[i] = 0;
@@ -686,6 +482,8 @@ static void room_begin(void) {
         en_face[i] = DIR_DOWN;
         en_throw[i] = bn_on[i] = 0;
         if (en_kind[i] == EK_SKELETON) en_bite[i] = THROW_EVERY >> 1;
+        if (en_kind[i] == EK_KING) en_timer[i] = KING_BEAT;
+        en_hp[i] = KING_HP;
     }
     // Hazards: the spikes' cells, the clock, the blades at home.
     spike_clock = 0;
@@ -786,8 +584,7 @@ void play_enter(void) BANKED {
     banked_bkg_data(SCENE_TILES, BOARD_TILE_COUNT, board_tiles, BANK(board));
     banked_sprite_data(0, NOODLE_SPR_TILE_COUNT, noodle_spr_tiles, BANK(noodle_spr));
     banked_sprite_data(S_SKELETON, SKELETON_COLUMN_COUNT * 2, skeleton_tiles, BANK(skeleton));
-    banked_memcpy(sk_frames, skeleton_frames, sizeof(sk_frames), BANK(skeleton));
-    banked_memcpy(sk_anims, skeleton_anims, sizeof(sk_anims), BANK(skeleton));
+    enemies_load();
     if (play_fresh) {
         // A new game: the dungeon as it was, the noodle at the room's start.
         play_fresh = 0;
@@ -989,7 +786,7 @@ static void noodle_colors(const uint16_t *c) {
 
 // A hit knocks a piece off the tail (with only a head and one segment left,
 // it's a crash), then the noodle flashes, safe from another, for HURT_FRAMES.
-static void hurt(void) {
+void hurt(void) BANKED {
     if (hurt_timer) return;
     if (noodle_len <= 2) {
         crash();
@@ -999,7 +796,6 @@ static void hurt(void) {
     hurt_timer = HURT_FRAMES;
     noodle_colors(hurt_white);
 }
-#define shrink() hurt()
 
 // Every frame after a hit: the flash cycles white, red, its own colors, red.
 static void hurt_update(void) {
@@ -1046,7 +842,7 @@ static uint8_t body_hit(uint8_t run) {
 // from CHOMP_COOL.
 static void kill_enemy(uint8_t i);
 // The puff (POOF_STEP frames each of three) over the 16x16 block at cell (cx, cy).
-static void poof_at(uint8_t cx, uint8_t cy) {
+void poof_at(uint8_t cx, uint8_t cy) BANKED {
     poof_timer = 3 * POOF_STEP;
     poof_x = cx << 3;
     poof_y = cy << 3;
@@ -1094,6 +890,10 @@ static void chomp(void) {
         e--;
         if (en_state[e] == EN_CRACKED) {
             kill_enemy(e);
+        } else if (en_kind[e] == EK_SLIME) {
+            slime_split(e);
+        } else if (en_kind[e] == EK_KING) {
+            if (king_bitten(e)) kill_enemy(e);
         } else {
             en_state[e] = EN_CRACKED;
             en_timer[e] = CRACK_FRAMES;
@@ -1120,17 +920,19 @@ static void take_key(void) {
 // gems.
 static void kill_enemy(uint8_t i) {
     en_state[i] = EN_NONE;
-    poof_at(en_cx[i], en_cy[i]);
+    uint8_t big = en_kind[i] == EK_KING;
+    uint8_t cx = en_cx[i] + big, cy = en_cy[i] + big;  // its middle block
+    poof_at(cx, cy);
     // The room's last one leaves the key (out once the room's solved).
-    if (key_drop && i < en_count) {
+    if (key_drop && en_own[i]) {
         uint8_t left = 0;
-        for (uint8_t j = 0; j < en_count; j++) left |= en_state[j];
+        for (uint8_t j = 0; j < ENEMY_MAX; j++) if (en_own[j]) left |= en_state[j];
         if (!left) {
-            key_x = en_cx[i];
-            key_y = en_cy[i];
+            key_x = cx;
+            key_y = cy;
         }
     }
-    drop_gems(en_cx[i], en_cy[i], ENEMY_DROP);
+    drop_gems(cx, cy, big ? KING_DROP : ENEMY_DROP);
     score += EAT_SCORE;
     if (score > best_score) best_score = score;
     sfx_play(SFX_EAT);
@@ -1442,156 +1244,6 @@ static uint8_t switches_update(void) {
     return all;
 }
 
-// An enemy can step to the block at cell (x, y): inside the room, not on the
-// body, a pot or the other enemy.
-static uint8_t enemy_can_go(uint8_t i, uint8_t x, uint8_t y) {
-    if (x < ROOM_X0 || x + 1 > room_x1 || y < ROOM_Y0 || y + 1 > room_y1 || pot_at(x, y)) return 0;
-    for (uint8_t k = 0; k < 4; k++)
-        if (occupied[CELL(x + (k & 1), y + (k >> 1))] & OCC_BODY) return 0;
-    for (uint8_t j = 0; j < ENEMY_MAX; j++)
-        if (j != i && en_state[j] && (uint8_t)(x - en_cx[j] + 1) < 3 && (uint8_t)(y - en_cy[j] + 1) < 3) return 0;
-    return 1;
-}
-
-// The body is next to the beetle's block (it can bite).
-static uint8_t enemy_touching(uint8_t i) {
-    uint8_t x = en_cx[i], y = en_cy[i];
-    for (uint8_t k = 0; k < 2; k++) {
-        if (occupied[CELL(x - 1, y + k)] & OCC_BODY) return 1;
-        if (occupied[CELL(x + 2, y + k)] & OCC_BODY) return 1;
-        if (occupied[CELL(x + k, y - 1)] & OCC_BODY) return 1;
-        if (occupied[CELL(x + k, y + 2)] & OCC_BODY) return 1;
-    }
-    return 0;
-}
-
-// The way from skeleton i to the head, if the head is in its row or column of
-// blocks (0xFF: it isn't).
-static uint8_t in_line(uint8_t i) {
-    uint8_t x = en_cx[i], y = en_cy[i];
-    if ((uint8_t)(head_y - y) < 2) return head_x > x ? DIR_RIGHT : DIR_LEFT;
-    if ((uint8_t)(head_x - x) < 2) return head_y > y ? DIR_DOWN : DIR_UP;
-    return 0xFF;
-}
-
-// Enemy i steps a block a random way, or the next way round that's free.
-static void enemy_wander(uint8_t i) {
-    uint8_t d = rand() & 3;
-    for (uint8_t tries = 0; tries < 4; tries++, d = (d + 1) & 3) {
-        int8_t dx = d == DIR_RIGHT ? 2 : d == DIR_LEFT ? -2 : 0;
-        int8_t dy = d == DIR_DOWN ? 2 : d == DIR_UP ? -2 : 0;
-        uint8_t x = en_cx[i] + dx, y = en_cy[i] + dy;
-        if (!enemy_can_go(i, x, y)) continue;
-        en_cx[i] = x;
-        en_cy[i] = y;
-        en_bx[i] = -(dx >> 1);
-        en_by[i] = -(dy >> 1);
-        en_k[i] = 0;
-        en_step[i]++;
-        en_face[i] = d;
-        return;
-    }
-}
-
-// Skeleton i lets its bone go, from its hand (half a block out from where it
-// stands), the way it faces.
-static void bone_throw(uint8_t i) {
-    uint8_t d = en_face[i];
-    bn_on[i] = 1;
-    bn_dir[i] = d;
-    bn_x[i] = (en_cx[i] << 3) + (d == DIR_RIGHT ? 8 : d == DIR_LEFT ? -8 : 0);
-    bn_y[i] = (en_cy[i] << 3) + (d == DIR_DOWN ? 8 : d == DIR_UP ? -8 : 0);
-}
-
-// A room that needs you longer than you are (and isn't solved) sends enemies
-// in to be killed for their gems: a beetle every SPAWN_EVERY frames, in a free
-// slot (the room's own enemies keep theirs), on a free block away from the
-// head, with a puff.
-static void spawn_update(void) {
-    if (door_open || noodle_len + grow_pending + gulp_total() >= room_need) {
-        spawn_timer = SPAWN_FIRST;
-        return;
-    }
-    if (--spawn_timer) return;
-    spawn_timer = SPAWN_EVERY;
-    uint8_t i = en_count;
-    while (i < ENEMY_MAX && en_state[i]) i++;
-    if (i >= ENEMY_MAX) return;
-    for (uint8_t tries = 0; tries < 16; tries++) {
-        uint8_t bx = rand() & 15, by = rand() & 15;
-        if (bx >= room_bw || by >= room_bh) continue;
-        uint8_t x = ROOM_X0 + (bx << 1), y = ROOM_Y0 + (by << 1);
-        if ((uint8_t)(x - head_x + 5) < 11 && (uint8_t)(y - head_y + 5) < 11) continue;  // too close
-        if (!enemy_can_go(i, x, y)) continue;
-        en_kind[i] = EK_BEETLE;
-        en_cx[i] = x;
-        en_cy[i] = y;
-        en_state[i] = EN_ARMORED;
-        en_timer[i] = ENEMY_BEAT;
-        en_bite[i] = BITE_EVERY;
-        en_held[i] = en_k[i] = en_step[i] = 0;
-        en_bx[i] = en_by[i] = 0;
-        en_throw[i] = 0;
-        poof_at(x, y);
-        sfx_play(SFX_CRACK);
-        return;
-    }
-}
-
-// Every frame, on their own clock: beetles wander a block at a time, bite
-// what's next to them, and harden again if not eaten in time; a bitten
-// skeleton's skull hops about, then gets up again. Returns the
-// number of the room's own left (ones that came in later don't hold the door).
-static uint8_t enemies_update(void) {
-    uint8_t left = 0;
-    for (uint8_t i = 0; i < ENEMY_MAX; i++) {
-        if (!en_state[i]) continue;
-        if (i < en_count) left++;
-        if (en_k[i] < 255) en_k[i]++;
-        if (en_state[i] == EN_CRACKED) {
-            if (!--en_timer[i]) {
-                en_state[i] = EN_ARMORED;
-                en_timer[i] = ENEMY_BEAT;
-                en_bite[i] = BITE_EVERY;
-            } else if (en_kind[i] == EK_SKELETON && en_timer[i] >= SKULL_SHAKE && !--en_bite[i]) {
-                // A skull hops a block, unless the body pins it.
-                en_bite[i] = SKULL_BEAT;
-                if (!enemy_touching(i)) enemy_wander(i);
-            }
-            continue;
-        }
-        // Touched by the body, it freezes where it is (and trembles): pin it,
-        // then bite.
-        uint8_t held = en_held[i] = enemy_touching(i);
-        if (en_kind[i] == EK_SKELETON) {
-            // It stands still to throw; held, it can't.
-            if (en_throw[i]) {
-                if (!--en_throw[i]) bone_throw(i);
-                continue;
-            }
-            if (en_bite[i]) en_bite[i]--;
-            if (!held && !en_bite[i] && !bn_on[i]) {
-                uint8_t d = in_line(i);
-                if (d != 0xFF) {
-                    en_face[i] = d;
-                    en_throw[i] = THROW_WIND;
-                    en_bite[i] = THROW_EVERY;
-                    continue;
-                }
-            }
-        } else if (!--en_bite[i]) {
-            en_bite[i] = BITE_EVERY;
-            if (held) shrink();
-        }
-        if (--en_timer[i]) continue;
-        en_timer[i] = ENEMY_BEAT;
-        if (held) continue;
-        if (en_kind[i] == EK_BEETLE && en_bite[i] < BITE_WARN) continue;  // it stands still before a bite
-        enemy_wander(i);
-    }
-    return left;
-}
-
 // Spike run i, drawn as it is now: its plates (glowing or not), and the cells
 // beside it (spikes out, or the floor again). Both are a strip.
 static void spike_redraw(uint8_t i) {
@@ -1758,31 +1410,6 @@ static void food_spin(void) {
     uint8_t t = (uint8_t)frame_count & 127;
     if (t & (SPIN_STEP - 1) || t >= 7 * SPIN_STEP) return;
     gfx_vram_copy((uint8_t *)(0x9000 + T_FOOD * 16), board_tiles + (spin_tiles[t >> 2] << 4), 16, BANK(board));
-}
-
-// Every frame: the bones in flight go on until they leave the floor or hit the
-// body (a piece comes off: hurt). Their middle 8x8 is what hits.
-static void bones_update(void) {
-    for (uint8_t i = 0; i < ENEMY_MAX; i++) {
-        if (!bn_on[i]) continue;
-        switch (bn_dir[i]) {
-            case DIR_RIGHT: bn_x[i] += BONE_SPEED; break;
-            case DIR_LEFT: bn_x[i] -= BONE_SPEED; break;
-            case DIR_UP: bn_y[i] -= BONE_SPEED; break;
-            default: bn_y[i] += BONE_SPEED; break;
-        }
-        uint8_t x = bn_x[i] + 4, y = bn_y[i] + 4;
-        if (x < (ROOM_X0 << 3) || x > (room_x1 << 3) || y < (ROOM_Y0 << 3) || y > (room_y1 << 3)) {
-            bn_on[i] = 0;
-            continue;
-        }
-        uint8_t x0 = x >> 3, x1 = (x + 7) >> 3, y0 = y >> 3, y1 = (y + 7) >> 3;
-        if ((occupied[CELL(x0, y0)] | occupied[CELL(x1, y0)] | occupied[CELL(x0, y1)] | occupied[CELL(x1, y1)]) & OCC_BODY) {
-            bn_on[i] = 0;
-            hurt();
-            if (dead_timer) return;
-        }
-    }
 }
 
 void play_update(void) BANKED {

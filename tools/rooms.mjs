@@ -34,6 +34,8 @@
 // Floor characters (blocks):
 //   .  floor              P  a pot (bite it for gems)
 //   B  a beetle           S  a skeleton (throws bones)
+//   G  a slime (bitten, it splits in two halves: bite or eat each)
+//   K  the King Slime (2x2 blocks: K is its top-left; three bites)
 //   X  a blade trap       o  a button that stays down
 //   O  a heavy button (all four cells; stays down)
 //   +  a button held down only while covered
@@ -79,7 +81,7 @@ export function parseDungeon(file) {
     }
     if (inFloor || !KEYWORDS.has(word)) {
       if (!room || !inFloor) fail(`unknown line "${line}"`);
-      if (/[^.PBSXoO+t123HT=]/.test(line)) fail(`unknown floor character in "${line}"`);
+      if (/[^.PBSGKXoO+t123HT=]/.test(line)) fail(`unknown floor character in "${line}"`);
       room.floor.push(line);
       return;
     }
@@ -161,6 +163,11 @@ function objects(r) {
     if (c in BUTTONS) o.push('O_BUTTON', BUTTONS[c], bx, by);
     else if (c === 'B') o.push('O_BEETLE', bx, by);
     else if (c === 'S') o.push('O_SKELETON', bx, by);
+    else if (c === 'G') o.push('O_SLIME', bx, by);
+    else if (c === 'K') {
+      if (bx + 1 >= r.floor[0].length || by + 1 >= r.floor.length) throw new Error(`room ${r.name}: the King Slime (K) is 2x2 blocks: it doesn't fit at ${bx} ${by}`);
+      o.push('O_KING', bx, by);
+    }
     else if (c === 'P') o.push('O_POT', bx, by);
     else if (c === 'X') o.push('O_BLADE', bx, by);
     else if (c === '=') o.push('O_BLOCK', bx, by);

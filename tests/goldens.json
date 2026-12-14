@@ -17,7 +17,7 @@
   "room-blade": "9d56685f",
   "room-patrol": "c399acb8",
   "room-bone": "ab37f925",
-  "play-gem-special": "ef23b058",
+  "play-gem-special": "e0ce5e93",
   "play-gulp": "4a657bbd",
   "room-beetle-bitten": "4ee29257",
   "room-skeleton-skull": "0f61e181",
@@ -27,5 +27,9 @@
   "room-block": "009c8f74",
   "map-crack-hidden": "70a526b1",
   "room-crack-bitten": "b52732dc",
-  "map-study": "2b0f7ba5"
+  "map-study": "2b0f7ba5",
+  "room-slime-hop": "71e23b39",
+  "room-slime-split": "e91640ee",
+  "room-king": "ad78ab3e",
+  "room-king-bitten": "82755109"
 }

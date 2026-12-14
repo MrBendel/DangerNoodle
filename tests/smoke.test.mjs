@@ -979,3 +979,53 @@ test('the study dungeon has its own map, and its treasure room clears it', () =>
   const t = room(ROOMS.STUDY_TREASURE);
   assert.equal(t.v('room_goal'), 1);
 });
+
+test('a slime hops a block at a time, stretching up', () => {
+  const emu = room(ROOMS.ARRIVAL);
+  assert.equal(emu.v('en_kind'), 2, 'a slime');
+  assert.deepEqual([emu.v('en_cx'), emu.v('en_cy')], [10, 4]);
+  emu.until((e) => e.v('en_k') === 3, 200, 'a hop');
+  matchGolden(emu, 'room-slime-hop');
+});
+
+test('a bitten slime splits in two halves; each is bitten (or eaten) like a cracked beetle', () => {
+  const emu = room(ROOMS.ARRIVAL);
+  u8s(emu, 'en_cx', 0, 8);  // just ahead
+  u8s(emu, 'en_cy', 0, 8);
+  pin(emu).tap('A');
+  const halves = () => [0, 1, 2, 3].filter((i) => emu.read8(emu.symbols.addr('en_state') + i) === 2
+    && emu.read8(emu.symbols.addr('en_kind') + i) === 3);
+  assert.equal(halves().length, 2, 'two halves');
+  assert.equal(emu.v('sfx_last'), SFX_CRACK);
+  matchGolden(emu.idle(8), 'room-slime-split');
+  moves(emu);  // into the half where the slime was: eaten
+  assert.equal(halves().length, 1, 'one eaten');
+  assert.equal(gems(emu), 2, 'it leaves two gems');
+});
+
+test('the King Slime: three bites, a half shaken out at each, then a puff and its gems', () => {
+  const emu = room(ROOMS.THRONE);
+  assert.equal(emu.v('en_kind'), 4, 'the king');
+  matchGolden(emu.idle(2), 'room-king');
+  u8s(emu, 'en_cx', 0, 8);  // just ahead
+  u8s(emu, 'en_cy', 0, 6);
+  const bite = () => {
+    emu.until((e) => !e.v('chomp_timer') && !e.v('en_throw'), 60, 'the next bite');
+    pin(emu).tap('A');
+  };
+  bite();
+  assert.equal(emu.v('en_hp'), 2);
+  assert.ok(emu.v('en_throw') > 0, 'flashing');
+  const halves = () => [1, 2, 3].filter((i) => emu.read8(emu.symbols.addr('en_kind') + i) === 3
+    && emu.read8(emu.symbols.addr('en_state') + i) === 2).length;
+  assert.equal(halves(), 1, 'a half shaken out');
+  matchGolden(emu.idle(4), 'room-king-bitten');
+  u8s(emu, 'en_cx', 0, 8);
+  u8s(emu, 'en_cy', 0, 6);
+  bite();
+  u8s(emu, 'en_cx', 0, 8);
+  u8s(emu, 'en_cy', 0, 6);
+  bite();
+  assert.equal(emu.v('en_state'), 0, 'gone');
+  assert.ok(gems(emu) >= 4, 'its gems');
+});

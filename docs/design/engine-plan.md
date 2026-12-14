@@ -186,6 +186,23 @@ engine. Proposals, not decisions: change freely.
     wall's own tile (colour 0, the pack's dark outline, with the packs).
   - **Key drop** (`key drop`): the room's key comes from its last enemy, where
     it dies, and is out once the room is solved.
+- **Slimes and the King Slime (2026-12-13):** the enemy code moved out of
+  `src/play.c` into `src/enemies.c` (its own bank; what they share is in
+  `src/play_int.h`, and a banked file's const tables are copied into each bank
+  that reads them). Four enemy slots now (a slime's halves need the room);
+  only the first two can throw bones.
+  - **Slime** (`G`): hops a block every 48 frames, stretching up; bites what
+    holds it, like a beetle. A bite splits it into two halves (one where it
+    was, one sliding out beside it), soft for good: bite one or run into it,
+    and it leaves 2 gems. Halves hop every 20 frames and never bite. A half of
+    one of the room's own holds the door like its slime did. Art: the Slimes
+    Pack's blue slime, in the beetle's palette; the halves are it at half size.
+  - **King Slime** (`K`, 2x2 blocks): hops every 72 frames, bites what holds
+    it, takes three bites; each flashes it and shakes a half out, and the last
+    leaves a puff and 4 gems. Art: the King Slime Pack's, at 2/3 size (32x32),
+    in the 'angry' palette (a red king, crown gold), its right half the left
+    mirrored: 8 sprites, with its own tiles at the top of the block sprites
+    share with the background (`S_KING`). In the study dungeon's THRONE.
 - **Hazards (2026-11-14):** a hit (spikes, a blade, a beetle's bite) knocks one
   piece off the tail, wherever it lands, even on the head. The noodle flashes
   (white, red, its own colors: its palettes written straight to the screen's) and

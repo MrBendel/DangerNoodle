@@ -153,6 +153,24 @@ const SKELETONS = pack('DG Monsters Expansion', 'Skeletons');
 // The puff a skull goes up in: BURST_VFX's small dust (24x16 frames), the half
 // that blows right (src/play.c mirrors it for the left).
 const DUST = path.relative(SKELETONS, pack('BURST_VFX', 'Dust', 'Dust_Small_A_Standard.png'));
+// The slime: the Slimes Pack's blue one (48x48 frames; the slime in the middle
+// 16x16), its colors matched by hand to the beetle's palette (light, body,
+// outline: src/palettes.c), so it shares it. Its small half (a bitten slime
+// splits in two) is the same, at half size.
+const SLIME = path.relative(SKELETONS, pack('DG Monsters Expansion', 'Slimes Pack', 'Blue Slime.png'));
+// The King Slime (48x48 frames), at 2/3 size: 32x32, two blocks square. In
+// the 'angry' sprite palette (gold, red, dark red): a red king, crown gold.
+const KING = path.relative(SKELETONS, pack('DG Monsters Expansion', 'King Slime Pack', 'Slime King Idle & Hit 1.png'));
+const KING_MATCH = [
+  [[240, 181, 65], [255, 206, 145], [235, 150, 61], [146, 232, 192], [222, 82, 62]],  // the crown all gold
+  [[54, 135, 130], [79, 164, 184], [112, 198, 188]],
+  [[42, 89, 79], [97, 30, 74], [35, 59, 54], [129, 32, 79]],
+];
+const SLIME_MATCH = [
+  [[0, 205, 249], [12, 241, 255], [0, 210, 255], [0, 176, 255], [0, 167, 255]],
+  [[0, 152, 220], [0, 128, 195], [52, 130, 192], [0, 105, 170]],
+  [[0, 81, 139], [12, 46, 68], [108, 106, 161]],
+];
 export const SKELETON = {
   dir: SKELETONS,
   crop: [8, 9],
@@ -167,6 +185,9 @@ export const SKELETON = {
     skull: ['1Skeleton-Death 2.png', 0, [7, 3]],  // bitten: the loose skull, and getting up
     bone: ['1Skeleton-Bone.png', 0, [0, 1, 2, 3], [8, 8]],  // its own crop
     poof: [DUST, 0, [0, 1, 2], [4, 0], [24, 16]],
+    slime: [SLIME, 0, [0, 6], [16, 16], [48, 48], { match: SLIME_MATCH }],  // sitting, and stretched up (a hop)
+    slimelet: [SLIME, 0, [0], [16, 16], [48, 48], { match: SLIME_MATCH, half: true }],
+    king: [KING, 0, [0], [0, 0], [48, 48], { match: KING_MATCH, big: [1, 3, 46, 39] }],  // the left half: top, bottom
   },
 };
 

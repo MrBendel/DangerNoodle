@@ -49,8 +49,10 @@ export const ASSETS = [
   // The noodle's head and tail tip, which slide between cells as sprites.
   { name: 'noodle_spr', bank: true, ascii: NOODLE_SPRITE_TILES, src: 'tools/tile-art.mjs', pack: NOODLE_HEAD, names: NOODLE_NAMES, defines: [] },
   // The skeleton and its bone: the pack's (tools/pack-art.mjs), or the placeholder.
-  { name: 'skeleton', kind: 'sprite', bank: true, images: skeletonImages, sources: skeletonSources,
+  { name: 'skeleton', kind: 'sprite', bank: true, images: () => skeletonImages((n) => n !== 'king'), sources: skeletonSources,
     mirror: { walk_left: 'walk_right', throw_left: 'throw_right' } },
+  // The King Slime: its own sheet, high in sprite VRAM (src/play_int.h: S_KING).
+  { name: 'king', kind: 'sprite', bank: true, images: () => skeletonImages((n) => n === 'king'), sources: skeletonSources },
   // Sprites go here as Danger Noodle gets art, e.g.:
   // { name: 'spr_noodle', kind: 'sprite', bank: true, dir: 'artwork/noodle',
   //   anims: { slither_right: numbered('noodle right', 4) }, mirror: { slither_left: 'slither_right' } },
@@ -276,29 +278,84 @@ function asciiImage(rows) {
  * with the packs, 16x16 boxes cut from its sheets, each pixel set to the nearest
  * of SKELETON.palette's colors; without them, the placeholder.
  */
-function skeletonImages() {
-  if (!packArtOn(ROOT)) return Object.fromEntries(Object.entries(SKELETON_ANIMS).map(([k, v]) => [k, v.map(asciiImage)]));
+function skeletonImages(want = () => true) {
+  if (!packArtOn(ROOT)) return Object.fromEntries(Object.entries(SKELETON_ANIMS).filter(([k]) => want(k)).map(([k, v]) => [k, v.map(asciiImage)]));
   const out = {};
-  for (const [name, [file, row, frames, crop, size]] of Object.entries(SKELETON.anims)) {
+  for (const [name, [file, row, frames, crop, size, opts = {}]] of Object.entries(SKELETON.anims)) {
+    if (!want(name)) continue;
     const img = decodePng(fs.readFileSync(path.resolve(ROOT, SKELETON.dir, file)));
     const [cx, cy] = crop ?? SKELETON.crop;
     const [fw, fh] = size ?? [32, 32];
+    // Each pixel's color index (1 light .. 3 dark; 0 see-through): matched
+    // against the anim's own source colors (opts.match: a list per index), or
+    // the nearest of the palette's.
+    const against = opts.match ?? SKELETON.palette.map((c) => [c]);
+    const nearest = (i) => {
+      if (img.rgba[i + 3] < 128) return 0;
+      let best = 0, bestD = Infinity;
+      against.forEach((cs, k) => cs.forEach((c) => {
+        const d = (img.rgba[i] - c[0]) ** 2 + (img.rgba[i + 1] - c[1]) ** 2 + (img.rgba[i + 2] - c[2]) ** 2;
+        if (d < bestD) [best, bestD] = [k + 1, d];
+      }));
+      return best;
+    };
+    if (opts.big) {
+      // A 32x32 enemy at 2/3 size (every third row and column of the box
+      // [x, y, w, h] in the frame dropped), sitting at the bottom middle; only
+      // its left half is kept (the game mirrors it): its top 16x16, then its
+      // bottom.
+      const [bx, by, bw, bh] = opts.big;
+      const f = frames[0];
+      const cols = [...Array(bw).keys()].filter((x) => x % 3 !== 1), rows = [...Array(bh).keys()].filter((y) => y % 3 !== 1);
+      const g = Array.from({ length: 32 }, () => new Array(32).fill(0));
+      const ox = (32 - cols.length) >> 1, oy = 32 - rows.length;
+      rows.forEach((y, j) => cols.forEach((x, i) => {
+        g[oy + j][ox + i] = nearest(((row * fh + by + y) * img.width + f * fw + bx + x) * 4);
+      }));
+      out[name] = [0, 16].map((y0) => {
+        const rgba = new Uint8Array(16 * 16 * 4);
+        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+          const k = g[y0 + y][x];
+          if (k) rgba.set([...SKELETON.palette[k - 1], 255], (y * 16 + x) * 4);
+        }
+        return { width: 16, height: 16, rgba };
+      });
+      continue;
+    }
     out[name] = frames.map((f) => {
-      const rgba = new Uint8Array(16 * 16 * 4);
+      const ix = Array.from({ length: 16 }, () => new Array(16).fill(0));
       for (let y = 0; y < 16; y++) {
         for (let x = 0; x < 16; x++) {
           const i = ((row * fh + cy + y) * img.width + f * fw + cx + x) * 4;
           if (img.rgba[i + 3] < 128) continue;
-          let best = null, bestD = Infinity;
-          for (const c of SKELETON.palette) {
+          let bestD = Infinity;
+          against.forEach((cs, k) => cs.forEach((c) => {
             const d = (img.rgba[i] - c[0]) ** 2 + (img.rgba[i + 1] - c[1]) ** 2 + (img.rgba[i + 2] - c[2]) ** 2;
-            if (d < bestD) [best, bestD] = [c, d];
-          }
-          rgba.set([...best, 255], (y * 16 + x) * 4);
+            if (d < bestD) [ix[y][x], bestD] = [k + 1, d];
+          }));
         }
       }
+      const px = opts.half ? halve(ix) : ix;
+      const rgba = new Uint8Array(16 * 16 * 4);
+      px.forEach((r, y) => r.forEach((k, x) => { if (k) rgba.set([...SKELETON.palette[k - 1], 255], (y * 16 + x) * 4); }));
       return { width: 16, height: 16, rgba };
     });
+  }
+  return out;
+}
+/**
+ * A 16x16 frame of color indices at half size, sitting at the bottom middle of
+ * a 16x16 box: each 2x2 that's mostly drawn becomes its outline color if it
+ * has one, else light if half of it is, else the body color.
+ */
+function halve(ix) {
+  const out = Array.from({ length: 16 }, () => new Array(16).fill(0));
+  for (let y = 0; y < 8; y++) {
+    for (let x = 0; x < 8; x++) {
+      const c = [ix[2 * y][2 * x], ix[2 * y][2 * x + 1], ix[2 * y + 1][2 * x], ix[2 * y + 1][2 * x + 1]].filter(Boolean);
+      if (c.length < 2) continue;
+      out[8 + y][4 + x] = c.includes(3) ? 3 : c.filter((k) => k === 1).length >= 2 ? 1 : 2;
+    }
   }
   return out;
 }

@@ -94,13 +94,20 @@ extern uint8_t door_open;      // solved (this visit or before)
 // and its skull hops about: bite it again (or go into it) before it shakes and
 // gets up again, and it goes up in a puff. Either one the body touches stands
 // still.
-#define ENEMY_MAX 2
+#define ENEMY_MAX 4  // (a slime's halves and the ones a room sends in need the room)
 #define EN_NONE 0
 #define EN_ARMORED 1  // a beetle's shell whole, a skeleton standing
 #define EN_CRACKED 2  // ... cracked, a loose skull: it can be eaten
 #define EK_BEETLE 0
 #define EK_SKELETON 1
+#define EK_SLIME 2     // hops; bitten, it splits in two
+#define EK_SLIMELET 3  // ... a half: soft (EN_CRACKED) for good, quick, harmless
+#define EK_KING 4      // the King Slime: 2x2 blocks, three bites, a half shaken out at each
+#define EN_SIZE(i) (en_kind[i] == EK_KING ? 4 : 2)  // cells square
+#define BONE_MAX 2     // only the first two enemies can be skeletons that throw
 extern uint8_t en_count;  // in the room at the start
+extern uint8_t en_own[ENEMY_MAX];
+extern uint8_t en_hp[ENEMY_MAX];  // the King Slime's bites left  // the room's own (or half of one): the door waits for it
 extern uint8_t en_kind[ENEMY_MAX];  // EK_*
 extern uint8_t en_state[ENEMY_MAX];
 extern uint8_t en_cx[ENEMY_MAX], en_cy[ENEMY_MAX];  // its top-left cell

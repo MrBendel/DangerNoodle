@@ -19,7 +19,7 @@
 // (a shutter is D_MINE on one side and D_THEIRS on the other.)
 //
 // Objects: O_STONES n then n cells (x, y); O_BUTTON flags then its block
-// (bx, by); O_BEETLE then its block; O_SKELETON then its block; O_KEY then its cell; O_SPIKES then its
+// (bx, by); O_BEETLE then its block; O_SKELETON then its block; O_SLIME then its block; O_KING then its top-left block (it's 2x2); O_KEY then its cell; O_SPIKES then its
 // wall (DIR_*), first cell along it, length and phase (frames into the spike
 // clock, < SPIKE_PERIOD); O_BLADE then its block (a trap); O_PATROL then its
 // block, its way (DIR_*) and how many blocks it goes; O_POT then its block;
@@ -38,6 +38,8 @@
 #define O_POT 9
 #define O_BLOCK 10
 #define O_KEY_DROP 11
+#define O_SLIME 12
+#define O_KING 13
 typedef struct {
     uint8_t bw, bh;               // blocks
     uint8_t start_x, start_y;     // the head's cell, on a new game (heading right)
@@ -248,8 +250,8 @@ void room_load(void) BANKED {
             o += 2;
             continue;
         }
-        if (kind == O_BEETLE || kind == O_SKELETON) {
-            en_kind[en_count] = kind == O_SKELETON ? EK_SKELETON : EK_BEETLE;
+        if (kind == O_BEETLE || kind == O_SKELETON || kind == O_SLIME || kind == O_KING) {
+            en_kind[en_count] = kind == O_SKELETON ? EK_SKELETON : kind == O_SLIME ? EK_SLIME : kind == O_KING ? EK_KING : EK_BEETLE;
             en_cx[en_count] = ROOM_X0 + (o[0] << 1);
             en_cy[en_count] = ROOM_Y0 + (o[1] << 1);
             en_count++;
